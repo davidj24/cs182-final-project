@@ -21,7 +21,7 @@ from collections import defaultdict
 from pathlib import Path
 
 TAG = re.compile(r"^(?P<config>.+)_s(?P<seed>\d+)__(?P<ckpt>[^_].*?)__on_(?P<dataset>.+)$")
-METRICS = ("mse_m2", "smse_trainvar", "median_rel_err")
+METRICS = ("mse_m2", "smse_trainvar", "median_rel_err", "n", "n_ok")  # n_ok: cases a method determined
 
 
 def mean_se(values: list[float]) -> tuple[float, float]:

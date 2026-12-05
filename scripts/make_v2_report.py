@@ -271,6 +271,155 @@ def save(fig, name: str) -> None:
     print(f"wrote {FIG / name}.pdf")
 
 
+# ------------------------------------------------------------------ tables
+E1_CS = (0, 1, 2, 4, 10)
+AGG_GROUP = {"E4/heavy": "E4 heavy OOD"}  # paired_v2 condition name -> aggregate_seeds group name
+
+
+def ci_cell(r: dict | None, e: int) -> str:
+    """Paired-bootstrap row -> 'mean [lo, hi]' in units of 10^e standardized squared error; * if 0 is outside."""
+    if r is None:
+        return "--"
+    m, lo, hi = (num(r[k]) / VAR_PILOT / 10**e for k in ("mean_diff_m2", "ci_lo", "ci_hi"))
+    star = "" if lo <= 0 <= hi else "$^*$"
+    return f"${m:+.2f}$ $[{lo:+.2f}, {hi:+.2f}]${star}"
+
+
+def seed_cell(r: dict | None, e: int) -> str:
+    """Seed-matched difference: mean +- SE over seeds; '--' with fewer than two seed pairs."""
+    if r is None or int(num(r.get("n_seed_pairs")) if r.get("n_seed_pairs") else 0) < 2:
+        return "--"
+    return f"${num(r['seed_mean']) / VAR_PILOT / 10**e:+.2f}\\pm{num(r['seed_se']) / VAR_PILOT / 10**e:.2f}$"
+
+
+def ckpt_is_head(r: dict) -> bool:
+    return r.get("checkpoint", "").removesuffix(".pt") in (HEAD, "")
+
+
+def table_e1(M: Metrics) -> str:
+    """E1 standardized MSE (mean +- SE over seeds) for every configuration, plus references."""
+    panels = (("pilot_v1", "Noise-free test set", ("base", "ctx", "cubes10", "fp32")),
+              ("noise_v1", "Noisy test set ($\\sigma_d=0.048$\\,m)", ("base", "noise")))
+    lines = ["\\begin{tabular}{l" + "c" * len(E1_CS) + "}", "\\toprule",
+             "& " + " & ".join(f"$c={c}$" for c in E1_CS) + " \\\\"]
+    for ds, title, configs in panels:
+        lines += ["\\midrule", f"\\multicolumn{{{len(E1_CS) + 1}}}{{l}}{{\\emph{{{title}}}}} \\\\"]
+        for config in configs:
+            src = "cubes10_v1" if config == "cubes10" else ds
+            vals = [M.get(config, src, "e1", "E1", c) for c in E1_CS]
+            if not any(vals):
+                continue
+            n = max(v[2] for v in vals if v)
+            lines.append(f"{config} ($n={n}$) & " + " & ".join(pm(v) for v in vals) + " \\\\")
+        lines.append("Bayes & " + " & ".join(sci(M.ref(ds, "e1", "E1", c, "bayes_train")) for c in E1_CS) + " \\\\")
+        cells = []
+        for c in E1_CS:  # physics fit: mean over the cases it determines; show coverage when not all
+            v, n, ok = (M.ref(ds, "e1", "E1", c, "physics_fit", metric=k) for k in ("smse", "n", "n_ok"))
+            cell = sci(v) if ok else "--"
+            if ok and n and ok < n:
+                cell += f" ({ok:.0f}/{n:.0f})"
+            cells.append(cell)
+        lines.append("physics fit & " + " & ".join(cells) + " \\\\")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    return "\n".join(lines) + "\n"
+
+
+def table_configs(cfg: list[dict]) -> str:
+    """Each configuration minus base on E1 (same test cases): bootstrap over cubes and seed-matched SE."""
+    order = (("ctx", "pilot_v1", -5), ("cubes10", "pilot_v1", -5), ("fp32", "pilot_v1", -5), ("noise", "noise_v1", -4))
+    lines = ["\\begin{tabular}{llcc}", "\\toprule",
+             "Comparison (units) & $c$ & over cubes: mean [95\\% CI] & over seeds: mean $\\pm$ SE \\\\", "\\midrule"]
+    for a, ds, e in order:
+        rows = [r for r in cfg if r["a"] == a and r["b"] == "base" and r["dataset"] == ds and r["experiment"] == "e1"
+                and ckpt_is_head(r)]
+        added = False
+        for c in (1, 2, 10):
+            r = next((r for r in rows if int(r["c"]) == c), None)
+            if r is not None:
+                lines.append(f"{a} $-$ base ($10^{{{e}}}$) & {c} & {ci_cell(r, e)} & {seed_cell(r, e)} \\\\")
+                added = True
+        if added:
+            lines.append("\\addlinespace")
+    if lines[-1] == "\\addlinespace":
+        lines.pop()
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    return "\n".join(lines) + "\n"
+
+
+# (experiment, dataset, contrast suffix, c, row label, shown c/k)
+CONTRASTS = (
+    ("e2", "noise_v1", "new-force query (B-D)", 2, "E2 B$-$D, 50 cubes", "$c=2$"),
+    ("e2", "noise_e2big_v1", "new-force query (B-D)", 2, "E2 B$-$D, 500 cubes", "$c=2$"),
+    ("e2", "noise_v1", "new-force query (B-D)", 4, "E2 B$-$D, 50 cubes", "$c=4$"),
+    ("e2", "noise_e2big_v1", "new-force query (B-D)", 4, "E2 B$-$D, 500 cubes", "$c=4$"),
+    ("e2", "noise_e2big_v1", "familiar-force query (A-C)", 2, "E2 A$-$C, 500 cubes", "$c=2$"),
+    ("e3n", "noise_v1", "fresh minus copy, k=2", 4, "E3N fresh $-$ copy", "$k=2$"),
+    ("e3n", "noise_v1", "fresh minus copy, k=8", 10, "E3N fresh $-$ copy", "$k=8$"),
+    ("e3n", "noise_v1", "new duration minus copy, k=8", 10, "E3N new dur.\\ $-$ copy", "$k=8$"),
+)
+
+
+def table_contrasts(within: list[dict]) -> str:
+    """Information contrasts on the noisy sets, units of 1e-4 standardized squared error (bootstrap over cubes)."""
+    who = ("bayes_train", "noise", "base")
+    lines = ["\\begin{tabular}{lcccc}", "\\toprule",
+             "Contrast & & Bayes & noise model & base model \\\\", "\\midrule"]
+    for exp, ds, key, c, label, shown in CONTRASTS:
+        cells = []
+        for w in who:
+            r = next((r for r in within if r["experiment"] == exp and r["dataset"] == ds and r["config"] == w
+                      and r["contrast"].endswith(key) and int(r["c"]) == c and ckpt_is_head(r)), None)
+            cells.append(ci_cell(r, -4))
+        lines.append(f"{label} & {shown} & " + " & ".join(cells) + " \\\\")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    return "\n".join(lines) + "\n"
+
+
+# (dataset, experiment, paired_v2 condition, c, row label)
+VS_BAYES = (
+    ("noise_v1", "e1", "E1", 2, "E1, $c=2$"),
+    ("noise_v1", "e1", "E1", 10, "E1, $c=10$"),
+    ("noise_e2big_v1", "e2", "E2/B", 2, "E2 cell B (one other force), $c=2$"),
+    ("noise_e2big_v1", "e2", "E2/D", 2, "E2 cell D (distinct forces), $c=2$"),
+    ("noise_v1", "e3n", "E3N/copy/k=8", 10, "E3N, base + 8 copies"),
+    ("noise_v1", "e3n", "E3N/fresh/k=8", 10, "E3N, base + 8 fresh"),
+    ("noise_v1", "e4", "E4/heavy", 2, "E4 heavy cubes, $c=2$"),
+    ("noise_v1", "e4", "E4/heavy", 10, "E4 heavy cubes, $c=10$"),
+)
+
+
+def table_vs_bayes(mvr: list[dict], M: Metrics) -> str:
+    """Transformer minus Bayes on the noisy sets, as % of Bayes's MSE on the same cases (bootstrap over cubes)."""
+    lines = ["\\begin{tabular}{lccc}", "\\toprule",
+             "Condition & Bayes sMSE & noise model (\\%) & base model (\\%) \\\\", "\\midrule"]
+    for ds, exp, cond, c, label in VS_BAYES:
+        b = M.ref(ds, exp, AGG_GROUP.get(cond, cond), c, "bayes_train")
+        cells = []
+        for config in ("noise", "base"):
+            r = next((r for r in mvr if r["config"] == config and r["reference"] == "bayes_train" and r["dataset"] == ds
+                      and r["experiment"] == exp and r["condition"] == cond and int(r["c"]) == c and ckpt_is_head(r)),
+                     None)
+            if r is None or not b:
+                cells.append("--")
+                continue
+            m, lo, hi = (100 * num(r[k]) / (b * VAR_PILOT) for k in ("mean_diff_m2", "ci_lo", "ci_hi"))
+            star = "" if lo <= 0 <= hi else "$^*$"
+            cells.append(f"${m:+.0f}$ $[{lo:+.0f}, {hi:+.0f}]${star}")
+        lines.append(f"{label} & {sci(b)} & " + " & ".join(cells) + " \\\\")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    return "\n".join(lines) + "\n"
+
+
+def tables(M: Metrics, paired: Path) -> None:
+    write_tex("tab_v2_e1.tex", table_e1(M))
+    if (paired / "config_vs_config.csv").exists():
+        write_tex("tab_v2_configs.tex", table_configs(read(paired / "config_vs_config.csv")))
+    if (paired / "within_config.csv").exists():
+        write_tex("tab_v2_contrasts.tex", table_contrasts(read(paired / "within_config.csv")))
+    if (paired / "model_vs_reference.csv").exists():
+        write_tex("tab_v2_vs_bayes.tex", table_vs_bayes(read(paired / "model_vs_reference.csv"), M))
+
+
 # ------------------------------------------------------------------ main
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -291,6 +440,7 @@ def main(argv=None):
     fig_e1(M)
     within = read(RES / "paired" / "within_config.csv") if (RES / "paired" / "within_config.csv").exists() else []
     fig_noise_contrasts(within)
+    tables(M, RES / "paired")
 
 
 if __name__ == "__main__":
