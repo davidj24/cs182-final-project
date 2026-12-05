@@ -112,8 +112,8 @@ def sci(x: float, digits: int = 2) -> str:
         return "0"
     if 0.01 <= abs(x) < 1000:
         return f"{x:.{digits + 1}g}"
-    e = math.floor(math.log10(abs(x)))
-    return f"${x / 10**e:.{digits}g}\\times10^{{{e}}}$"
+    mant, e = f"{x:.{digits - 1}e}".split("e")  # round first, so 9.97e-4 becomes 1.0e-3, not 10e-4
+    return f"${float(mant):g}\\times10^{{{int(e)}}}$"
 
 
 def pm(mean_se) -> str:

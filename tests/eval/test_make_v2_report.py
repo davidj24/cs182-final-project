@@ -69,3 +69,10 @@ def test_table_vs_bayes_is_percent_of_bayes_mse(tmp_path):
     row = next(line for line in tex.splitlines() if line.startswith("E1, $c=2$"))
     assert "$+10$ $[+5, +15]$$^*$" in row
     assert row.rstrip(" \\").endswith("--")  # no base row given
+
+
+def test_sci_rounds_before_choosing_the_exponent():
+    from scripts.make_v2_report import sci
+    assert sci(9.97e-4) == "$1\\times10^{-3}$"
+    assert sci(2.2e-5) == "$2.2\\times10^{-5}$"
+    assert sci(0.664) == "0.664"
