@@ -73,7 +73,7 @@ def main(argv=None) -> Path:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--dataset-dir", required=True, help="$CS282A_DATA/datasets/vN")
     ap.add_argument("--out-dir", help="new results dir; default: next $CS282A_DATA/results/vN")
-    ap.add_argument("--experiments", default="e1,e2,e3,e4")
+    ap.add_argument("--experiments", default="e1,e2,e3,e4", help="also e3n on noisy datasets")
     ap.add_argument("--model-loader", help="module:function returning (model, norm); omit for references only")
     ap.add_argument("--reuse-cache", action="append", default=[], help="earlier results/vN whose ref_cache is read (never written)")
     ap.add_argument("--seed", type=int, default=0)
@@ -93,7 +93,9 @@ def main(argv=None) -> Path:
     prov = provenance(ds, meta, var_key, args.model_loader, sorted({f"{e}.npz" for e in wanted} | ({"e1.npz"} if "e4" in wanted else set())))
     cache = RefCache(out, args.reuse_cache)
     preds = reference_predictors()
-    bayes, why = bayes_status()
+    sigma_d = float(meta.get("noise_sigma_d", 0.0))
+    prov.append(f"observation noise sigma_d = {sigma_d!r} m (dataset meta)")
+    bayes, why = bayes_status(sigma_d)
     if bayes is None:
         print(f"bayes: unavailable ({why})")
     if args.model_loader:
@@ -108,7 +110,10 @@ def main(argv=None) -> Path:
     if "e2" in wanted:
         ex.run_e2(rows_as_cases(load_npz_rows(ds / "e2.npz")), preds, out, var_d, **kw)
     if "e3" in wanted:
-        ex.run_e3(rows_as_cases(load_npz_rows(ds / "e3.npz")), preds, out, var_d, **kw)
+        ex.run_e3(rows_as_cases(load_npz_rows(ds / "e3.npz")), preds, out, var_d, **kw,
+                  label=f"Exact-copy redundancy, observation noise sigma_d = {sigma_d:.4f} m." if sigma_d else None)
+    if "e3n" in wanted:
+        ex.run_e3n(rows_as_cases(load_npz_rows(ds / "e3n.npz")), preds, out, var_d, **kw)
     if "e4" in wanted:
         id_cases = prefix_cases(load_npz_rows(ds / "e1.npz"), ex.E4_CS)
         ood = prefix_cases(load_npz_rows(ds / "e4.npz"), ex.E4_CS)

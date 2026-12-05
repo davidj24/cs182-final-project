@@ -222,8 +222,8 @@ def _k_of(cs: Case) -> int:
     return int(m.group(1))
 
 
-def run_e3(cases, predictors, out_dir, var_d, *, bayes=None, cache=None, seed=0, header_extra=()):
-    """E3 no-noise redundancy. Conditions 'E3/k=<copies>'. References deduplicate by
+def run_e3(cases, predictors, out_dir, var_d, *, bayes=None, cache=None, seed=0, header_extra=(), label=None):
+    """E3 redundancy by exact copies. Conditions 'E3/k=<copies>'. References deduplicate by
     measurement_id (FunctionPredictor does this); the model sees the full sequence."""
     assert_finite_targets(cases)
     assert_prefix_paired(cases, group_key=lambda cs: (cs.item_id,))
@@ -236,7 +236,7 @@ def run_e3(cases, predictors, out_dir, var_d, *, bayes=None, cache=None, seed=0,
     k = np.array([_k_of(cs) for cs in cases])
     edges = tertile_edges(unique_item_targets(first))
     rows = metric_table(scores, var_d, group_fn=lambda key: key[1], bayes=scores[bayes.name] if bayes is not None and D is not None else None, bayes_D=D, edges=edges)
-    header = header_lines(var_d, D, edges, _extra(cache, header_extra, plots.E3_LABEL, note))
+    header = header_lines(var_d, D, edges, _extra(cache, header_extra, label or plots.E3_LABEL, note))
     write_csv(out / "e3_metrics.csv", rows, COLUMNS, header)
     # prediction change vs k=0 on the same item
     change_rows, series = [], []
@@ -258,9 +258,43 @@ def run_e3(cases, predictors, out_dir, var_d, *, bayes=None, cache=None, seed=0,
     write_csv(out / "e3_prediction_change.csv", change_rows,
               ["method", "k", "n_changes", "mean_abs_change_m", "max_abs_change_m"], header)
     series += _series(scores, var_d, {("error", "all", kk): np.where(k == kk)[0] for kk in ks})
-    plots.plot_e3(series, out / "e3_redundancy.png", header)
+    plots.plot_e3(series, out / "e3_redundancy.png", header, label=label)
     ex = print_examples(cases, scores, int(first.c.min()))
     return {"scores": scores, "table": rows, "changes": change_rows, "series": series, "bayes_D": D, "note": note, "examples": ex}
+
+
+# ---------------------------------------------------------------- E3N
+E3N_LABEL = "Redundancy at equal length: exact copies vs fresh measurements vs new durations."
+
+
+def run_e3n(cases, predictors, out_dir, var_d, *, bayes=None, cache=None, seed=0, header_extra=()):
+    """Conditions 'E3N/<copy|fresh|newdur>/k=<extra>'. Paired comparisons are against exact
+    copies of the same item at the same context length."""
+    assert_finite_targets(cases)
+    assert_e3_copies(cases)
+    out = _fresh(out_dir)
+    D, note = _bayes_setup(bayes, cases, cache)
+    preds = _predictors(predictors, bayes, D)
+    scores = evaluate_all(cases, preds, cache)
+    first = next(iter(scores.values()))
+    edges = tertile_edges(unique_item_targets(first))
+    rows = metric_table(scores, var_d, group_fn=lambda key: key[1],
+                        bayes=scores[bayes.name] if bayes is not None and D is not None else None, bayes_D=D, edges=edges)
+    header = header_lines(var_d, D, edges, _extra(cache, header_extra, E3N_LABEL, note))
+    write_csv(out / "e3n_metrics.csv", rows, COLUMNS, header)
+    cond = np.array([cs.item.condition.split("/") for cs in cases])
+    paired = []
+    for k in sorted({p for p in cond[:, 2]}, key=lambda p: int(p.split("=")[1])):
+        for kind in ("fresh", "newdur"):
+            a = (cond[:, 1] == kind) & (cond[:, 2] == k)
+            b = (cond[:, 1] == "copy") & (cond[:, 2] == k)
+            if not a.any() or not b.any():
+                continue
+            for name, s in scores.items():
+                st = paired_across_keys(s, s, a, b, seed=seed)
+                paired.append(_paired_row(f"{kind} minus copy", k, 2 + int(k.split("=")[1]), name, name, st))
+    write_csv(out / "e3n_paired.csv", paired, PAIRED_COLUMNS, header)
+    return {"scores": scores, "table": rows, "paired": paired, "bayes_D": D, "note": note}
 
 
 # ---------------------------------------------------------------- E4

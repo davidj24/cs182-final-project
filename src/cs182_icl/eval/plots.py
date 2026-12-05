@@ -106,7 +106,7 @@ def plot_e2(rows, path, header):
     _save(fig, path, rows, header)
 
 
-def plot_e3(rows, path, header):
+def plot_e3(rows, path, header, label=None):
     fig, axes = plt.subplots(1, 2, figsize=(10, 4.4))
     for ax, panel, ylabel in zip(
         axes,
@@ -118,7 +118,7 @@ def plot_e3(rows, path, header):
         ax.set_xticks(sorted({r["x"] for r in rows}))
     axes[1].legend(frameon=False, fontsize=8, loc="upper left", bbox_to_anchor=(1.01, 1))
     fig.suptitle("E3: robustness to duplicated context", fontsize=11)
-    fig.text(0.5, -0.02, E3_LABEL, ha="center", fontsize=8, style="italic")
+    fig.text(0.5, -0.02, label or E3_LABEL, ha="center", fontsize=8, style="italic")
     _save(fig, path, rows, header)
 
 

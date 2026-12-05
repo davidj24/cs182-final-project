@@ -53,7 +53,7 @@ from cs182_icl.types import DT, Action, Observation, Prediction
 # Frozen values (DECISIONS.md, H2): do not change here.
 R_MODEL = 9.5e-7  # relative discrepancy
 TAU_ABS = 1e-4  # absolute discrepancy, m
-SIGMA_D = 0.0  # pilot noise is 0 (sigma_d not used)
+SIGMA_D = 0.0  # default: the noise-free pilot; pass sigma_d for noisy observations
 
 # Numerical controls (verified in tests/reference/test_bayes*.py).
 N_GRID = 400
@@ -330,9 +330,9 @@ def posterior_mean(groups: tuple[Group, ...], query: Action, *, prior: str = "tr
     return _cached(tuple(groups), float(query.F), int(query.k), prior, int(n), float(sigma_d))
 
 
-def _to_prediction(groups, query, prior, n) -> Prediction:
+def _to_prediction(groups, query, prior, n, sigma_d=SIGMA_D) -> Prediction:
     try:
-        mean, sd, info = posterior_mean(groups, query, prior=prior, n=n)
+        mean, sd, info = posterior_mean(groups, query, prior=prior, n=n, sigma_d=sigma_d)
     except Exception as e:  # the reference never raises (INTERFACES)
         return Prediction(None, "blocked", f"bayes error: {e!r}")
     if not info["resolved"] or mean is None or not np.isfinite(mean):
@@ -342,10 +342,12 @@ def _to_prediction(groups, query, prior, n) -> Prediction:
 
 
 def bayes_predict(
-    context: Sequence[Observation], query: Action, *, prior: str = "train", n: int = N_GRID
+    context: Sequence[Observation], query: Action, *, prior: str = "train", n: int = N_GRID,
+    sigma_d: float = SIGMA_D,
 ) -> Prediction:
     """Posterior-mean query displacement in MuJoCo mode (PROTOCOL §8), metres.
 
+    sigma_d: standard deviation (m) of the observation noise on d_obs.
     prior: "train" (training ranges) or "broad" (OOD only). Returns Prediction(d, "ok"), or
     Prediction(None, "blocked", reason) on corrupt input or unresolved quadrature; never raises.
     """
@@ -353,7 +355,7 @@ def bayes_predict(
         groups = make_groups(context)
     except Exception as e:
         return Prediction(None, "blocked", f"bayes error: {e!r}")
-    return _to_prediction(groups, query, prior, n)
+    return _to_prediction(groups, query, prior, n, sigma_d)
 
 
 def bayes_predict_train(context, query):
@@ -367,7 +369,8 @@ def bayes_predict_broad(context, query):
 
 
 def predict_prefixes(context: Sequence[Observation], query: Action, cs: Sequence[int], *,
-                     prior: str = "train", n: int = N_GRID) -> list[Prediction]:
+                     prior: str = "train", n: int = N_GRID,
+                     sigma_d: float = SIGMA_D) -> list[Prediction]:
     """Predictions for the prefixes context[:c], c in cs. Group statistics are updated
     incrementally in one pass along the context; results equal bayes_predict per prefix."""
     out: dict[int, Prediction] = {}
@@ -380,7 +383,7 @@ def predict_prefixes(context: Sequence[Observation], query: Action, cs: Sequence
             for o in context[done:c]:
                 acc.add(o)
             done = c
-            out[c] = _to_prediction(acc.groups(), query, prior, n)
+            out[c] = _to_prediction(acc.groups(), query, prior, n, sigma_d)
     except Exception as e:
         return [Prediction(None, "blocked", f"bayes error: {e!r}") for _ in cs]
     return [out[c] for c in cs]

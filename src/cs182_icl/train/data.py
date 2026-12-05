@@ -65,9 +65,12 @@ class RowSampler:
 
     Tensors live on `device`; randomness comes from an explicit seeded torch.Generator.
     Targets are the CLEAN displacement; inputs use d_obs (identical at noise 0).
+    With noise_sigma > 0, sample() draws fresh N(0, noise_sigma^2) noise on the clean value for every
+    sampled row (PROTOCOL section 5). It uses its own generator, so the sampled rows are the same as in
+    a noise-free run with the same seed. gather() always returns the stored d_obs (fixed val noise).
     """
 
-    def __init__(self, split: dict, device, seed: int):
+    def __init__(self, split: dict, device, seed: int, noise_sigma: float = 0.0):
         t = lambda a, dt: torch.as_tensor(np.asarray(a), dtype=dt, device=device)
         self.F = t(split["F"], torch.float64)
         self.T = t(split["k"], torch.float64) * DT
@@ -77,11 +80,18 @@ class RowSampler:
         self.device = device
         self.gen = torch.Generator(device=device)
         self.gen.manual_seed(seed)
+        self.noise_sigma = float(noise_sigma)
+        self.noise_gen = torch.Generator(device=device)
+        self.noise_gen.manual_seed(seed + 1_000_003)
 
     def sample(self, batch: int) -> tuple[torch.Tensor, ...]:
         cube = torch.randint(0, self.n, (batch,), generator=self.gen, device=self.device)
         perm = torch.rand(batch, P, generator=self.gen, device=self.device).argsort(dim=1)[:, :N_PUSHES]
-        return self.gather(cube, perm)
+        F, T, d_obs, d_clean = self.gather(cube, perm)
+        if self.noise_sigma > 0:
+            eps = torch.randn(d_clean.shape, generator=self.noise_gen, device=self.device, dtype=d_clean.dtype)
+            d_obs = d_clean + self.noise_sigma * eps
+        return F, T, d_obs, d_clean
 
     def gather(self, cube, idx):
         g = lambda a: a[cube[:, None], idx]

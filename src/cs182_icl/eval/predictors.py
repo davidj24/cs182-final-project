@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 from collections.abc import Callable, Sequence
 from dataclasses import replace
+from functools import partial
 from importlib import import_module
 from typing import Any, Protocol, runtime_checkable
 
@@ -152,14 +153,19 @@ class ModelPredictor:
         return self.predict_batch([case])[0]
 
 
-def bayes_status() -> tuple[FunctionPredictor | None, str]:
+def bayes_status(sigma_d: float = 0.0) -> tuple[FunctionPredictor | None, str]:
     """(predictor or None, reason). Reason is "" when available, else why Bayes is blocked.
 
     Supply one with env CS282A_BAYES_PREDICTOR="module:attr" (attr is a Predictor object or a
     fn(context, query)). Otherwise cs182_icl.reference.bayes.bayes_predict is probed; if it
     returns status "blocked" (or is unimplemented) Bayes is unavailable. Never raises.
+
+    sigma_d > 0 (noisy datasets) binds the default Bayes predictor to that noise level and puts it
+    in the cache key; the env override is refused then, since it cannot be told the noise level.
     """
     spec = os.environ.get("CS282A_BAYES_PREDICTOR")
+    if spec and sigma_d > 0:
+        return None, "CS282A_BAYES_PREDICTOR cannot be used with a noisy dataset; unset it"
     if spec:
         mod, attr = spec.split(":")
         obj = getattr(import_module(mod), attr)
@@ -180,6 +186,9 @@ def bayes_status() -> tuple[FunctionPredictor | None, str]:
         return None, "bayes_predict not implemented"
     if probe.status == "blocked":
         return None, str(probe.reason or "blocked")
+    if sigma_d > 0:
+        fn = partial(bayes_predict, sigma_d=float(sigma_d))
+        return FunctionPredictor("bayes_train", fn, cache_key=f"bayes_predict_sigma{sigma_d!r}"), ""
     return FunctionPredictor("bayes_train", bayes_predict, cache_key="bayes_predict_default"), ""
 
 

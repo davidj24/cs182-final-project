@@ -31,20 +31,26 @@ def main():
     ap.add_argument("--batch", type=int, default=256)
     ap.add_argument("--lr", type=float, default=1e-4)
     ap.add_argument("--wd", type=float, default=0.01)
-    ap.add_argument("--noise", type=float, default=0.0, help="pilot: only 0 is supported")
+    ap.add_argument("--noise", type=float, default=None,
+                    help="sigma_d in metres; default and only accepted value: the dataset's noise_sigma_d")
+    ap.add_argument("--matmul", choices=("tf32", "float32"), default="tf32",
+                    help="CUDA matmul precision: tf32 = pilot setting")
     ap.add_argument("--loss-first-pos", type=int, default=0,
                     help="first position in the training loss: 0 = pilot; 1 = drop the no-context position")
     ap.add_argument("--eval-every", type=int, default=250)
     ap.add_argument("--run-id", default=None)
     ap.add_argument("--runs-root", default=None)
     args = ap.parse_args()
-    if args.noise != 0.0:
-        sys.exit("noise > 0 not implemented in the pilot")
-
     ds = load_dataset(args.dataset)
+    ds_noise = float(ds["meta"].get("noise_sigma_d", 0.0))
+    if args.noise is None:
+        args.noise = ds_noise
+    if abs(ds_noise - args.noise) > 1e-6:
+        sys.exit(f"--noise {args.noise} does not match the dataset's noise_sigma_d {ds_noise}")
+    args.noise = ds_noise
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     torch.manual_seed(args.seed)
-    torch.backends.cuda.matmul.allow_tf32 = True
+    torch.backends.cuda.matmul.allow_tf32 = args.matmul == "tf32"
     model = PushGPT(ModelConfig()).to(dev)
     n_params = count_params(model)
     print(f"parameters: {n_params:,}  device: {dev}  CUDA_VISIBLE_DEVICES={os.environ.get('CUDA_VISIBLE_DEVICES')}")
@@ -55,6 +61,7 @@ def main():
               "dataset_files_sha256": ds["files"], "dataset_meta": ds["meta"].get("version"),
               "steps": args.steps, "seed": args.seed, "noise": args.noise, "batch": args.batch,
               "lr": args.lr, "weight_decay": args.wd, "warmup_steps": wu, "schedule": "linear warmup + cosine to 0",
+              "matmul": args.matmul,
               "loss_first_pos": args.loss_first_pos, "eval_every": args.eval_every, "max_seconds": args.max_seconds, "model": model.cfg.to_dict(),
               "params": n_params, "source_git": git, "argv": sys.argv,
               "cmd_config_sha256": None}
@@ -69,7 +76,7 @@ def main():
                                                    "normalization_source": "train.npz only"}, indent=2))
     print("run dir:", run_dir)
 
-    train_s = RowSampler(ds["train"], dev, seed=args.seed)
+    train_s = RowSampler(ds["train"], dev, seed=args.seed, noise_sigma=args.noise)
     val_s = RowSampler(ds["val"], dev, seed=0)
     recs = train(model, ds["norm"], train_s, val_s, ds["val_rows"], steps=args.steps, lr=args.lr, wd=args.wd,
                  batch=args.batch, warmup=wu, eval_every=args.eval_every, max_seconds=args.max_seconds,

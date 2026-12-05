@@ -81,12 +81,14 @@ def train(model, norm, train_s: RowSampler, val_s: RowSampler | None, val_rows, 
           wd=0.01, batch=256, warmup=None, eval_every=250, log_every=50, max_seconds=None,
           run_dir: Path | None = None, config: dict | None = None, seed_torch: int = 0,
           loss_first_pos: int = 0):
-    """Returns the list of metric records. Writes metrics.jsonl / best.pt / last.pt if run_dir."""
+    """Returns the list of metric records. Writes metrics.jsonl / best.pt / best_ctx.pt / last.pt if run_dir.
+
+    best.pt is the lowest validation loss over all positions, best_ctx.pt over positions 1..10."""
     dev = train_s.device
     warmup = warmup_steps(steps) if warmup is None else warmup
     opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=wd)
     use_cuda = dev.type == "cuda"
-    records, best = [], float("inf")
+    records, best, best_ctx = [], float("inf"), float("inf")
     mf = open(run_dir / "metrics.jsonl", "a") if run_dir else None
 
     def emit(rec):
@@ -133,11 +135,15 @@ def train(model, norm, train_s: RowSampler, val_s: RowSampler | None, val_rows, 
         stop = max_seconds is not None and time.time() - t0 > max_seconds
         if val_s is not None and (last_step % eval_every == 0 or last_step == steps or stop):
             v, vp = eval_val(model, norm, val_s, *val_rows, per_position=True)
-            emit({"type": "val", "step": last_step, "val_loss": v, "val_loss_ctx": sum(vp[1:]) / len(vp[1:]),
+            v_ctx = sum(vp[1:]) / len(vp[1:])
+            emit({"type": "val", "step": last_step, "val_loss": v, "val_loss_ctx": v_ctx,
                   "val_loss_per_pos": vp, "wall_s": time.time() - t0})
             if v < best:
                 best = v
                 ckpt("best.pt", last_step)
+            if v_ctx < best_ctx:
+                best_ctx = v_ctx
+                ckpt("best_ctx.pt", last_step)
         if stop:
             emit({"type": "stopped_early", "step": last_step, "reason": f"max_seconds={max_seconds}",
                   "wall_s": time.time() - t0})
@@ -146,6 +152,7 @@ def train(model, norm, train_s: RowSampler, val_s: RowSampler | None, val_rows, 
         torch.cuda.synchronize()
     ckpt("last.pt", last_step)
     emit({"type": "final", "step": last_step, "wall_s": time.time() - t0, "gpu_s": gpu_s, "best_val": best,
+          "best_val_ctx": best_ctx,
           "params": count_params(model)})
     if mf:
         mf.close()
