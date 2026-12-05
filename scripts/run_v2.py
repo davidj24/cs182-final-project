@@ -17,6 +17,8 @@ import sys
 import time
 from pathlib import Path
 
+import torch
+
 REPO = Path(__file__).resolve().parents[1]
 
 # name -> (priority, training dataset, extra train.py arguments, seeds, datasets to evaluate on)
@@ -60,6 +62,14 @@ def eval_experiments(dataset_dir: Path) -> str:
     return "e1,e2,e3,e4" + (",e3n" if (dataset_dir / "e3n.npz").exists() else "")
 
 
+def earlier_results(results: Path, data: Path, dataset: str) -> list[str]:
+    """--reuse-cache arguments: finished evaluations of the same dataset hold the reference predictions
+    (the cache key covers the reference code and the test cases, so a stale entry cannot be picked up)."""
+    dirs = [data / "results" / f"v2_refs_{dataset}"]
+    dirs += sorted(p.parent for p in results.glob(f"*__on_{dataset}/DONE"))
+    return [x for d in dirs if (d / "ref_cache").is_dir() for x in ("--reuse-cache", str(d))][:4]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--data", type=Path, default=os.environ.get("CS282A_DATA"))
@@ -84,6 +94,7 @@ def main():
     env = dict(os.environ, CS282A_DATA=str(data),
                PYTHONPATH=os.pathsep.join([str(REPO / "src"), str(REPO / "scripts"), os.environ.get("PYTHONPATH", "")]))
     env.pop("CS282A_BAYES_PREDICTOR", None)
+    env.setdefault("CS282A_DEVICE", "cuda" if torch.cuda.is_available() else "cpu")  # model inference
 
     def call(cmd, log: Path, extra_env=None) -> bool:
         print(time.strftime("%H:%M:%S"), log.stem, flush=True)
@@ -120,7 +131,7 @@ def main():
                     set_aside(out)
                 ok = call([REPO / "scripts/eval_run.py", "--dataset-dir", data / "datasets" / ds, "--out-dir", out,
                            "--experiments", eval_experiments(data / "datasets" / ds),
-                           "--model-loader", "pilot_load_run:load"],
+                           "--model-loader", "pilot_load_run:load", *earlier_results(results, data, ds)],
                           logs / f"v2_{a.steps}_eval_{tag}.log",
                           {"CS282A_RUN_DIR": str(run), "CS282A_CKPT": ckpt})
                 if ok and not a.dry_run:

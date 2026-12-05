@@ -55,7 +55,8 @@ def load_checked(run_dir: Path, ckpt_name: str = "best.pt", device: str = "cpu")
 def load():
     """eval_run.py --model-loader hook: returns (model, norm); prints the provenance record (and writes it if CS282A_PROVENANCE_OUT is set)."""
     run = Path(os.environ["CS282A_RUN_DIR"])
-    model, norm, info, _ = load_checked(run, os.environ.get("CS282A_CKPT", "best.pt"))
+    model, norm, info, _ = load_checked(run, os.environ.get("CS282A_CKPT", "best.pt"),
+                                        os.environ.get("CS282A_DEVICE", "cpu"))
     print("MODEL PROVENANCE " + json.dumps(info, default=str))
     out = os.environ.get("CS282A_PROVENANCE_OUT")
     if out:
