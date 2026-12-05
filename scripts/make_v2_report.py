@@ -29,6 +29,7 @@ CONFIG_LABEL = {"base": "base", "ctx": "ctx (loss on positions 1--10)", "noise":
 COLORS = {"base": "#1f77b4", "ctx": "#ff7f0e", "noise": "#2ca02c", "cubes10": "#9467bd", "fp32": "#8c564b",
           "bayes_train": "#000000", "physics_fit": "#7f7f7f"}
 TRAIN_WINDOW = 500  # steps per averaged training-loss point in curves.csv
+VAR_PILOT = 2.333411382648144  # pilot_v1 training Var(d), m^2: the one denominator for every configuration
 
 
 # ------------------------------------------------------------------ io
@@ -80,16 +81,21 @@ class Metrics:
         self.idx = {(r["config"], r["checkpoint"], r["dataset"], r["experiment"], r["group"], r["c"], r["method"]): r
                     for r in self.rows}
 
-    def get(self, config, dataset, exp, group, c, method="transformer", ckpt=HEAD, metric="smse_trainvar"):
+    def get(self, config, dataset, exp, group, c, method="transformer", ckpt=HEAD, metric="smse"):
+        """(mean, SE over seeds, n seeds). metric "smse" = mse_m2 / VAR_PILOT (shared denominator)."""
         r = self.idx.get((config, ckpt, dataset, exp, group, str(c), method))
         if r is None:
             return None
+        if metric == "smse":
+            return num(r["mse_m2_mean"]) / VAR_PILOT, num(r["mse_m2_se"]) / VAR_PILOT, int(r["n_seeds"])
         return num(r[f"{metric}_mean"]), num(r[f"{metric}_se"]), int(r["n_seeds"])
 
-    def ref(self, dataset, exp, group, c, method, metric="smse_trainvar"):
+    def ref(self, dataset, exp, group, c, method, metric="smse"):
         """A reference estimator's value (identical across runs; read from any configuration)."""
         for r in self.rows:
             if (r["dataset"], r["experiment"], r["group"], r["c"], r["method"]) == (dataset, exp, group, str(c), method):
+                if metric == "smse":
+                    return num(r["mse_m2_mean"]) / VAR_PILOT
                 return num(r[f"{metric}_mean"])
         return None
 
@@ -225,7 +231,7 @@ def fig_noise_contrasts(within: list[dict]) -> None:
                           and r["contrast"].endswith("(B-D)") and r["config"] == who), None)
                 if r is None:
                     continue
-                m, lo, hi = (num(r[k]) / 2.333411 for k in ("mean_diff_m2", "ci_lo", "ci_hi"))
+                m, lo, hi = (num(r[k]) / VAR_PILOT for k in ("mean_diff_m2", "ci_lo", "ci_hi"))
                 ax.errorbar([x + 0.25 * j], [m], yerr=[[m - lo], [hi - m]], fmt="o", ms=3, capsize=2,
                             color=COLORS.get(who, "k"), label=who if x == 0 else None)
             ticks.append((x + 0.25, f"{label}\n$c={c}$"))
@@ -244,9 +250,9 @@ def fig_noise_contrasts(within: list[dict]) -> None:
             if not rs:
                 continue
             ks = [int(r["contrast"].rsplit("=", 1)[1]) for r in rs]
-            m = [num(r["mean_diff_m2"]) / 2.333411 for r in rs]
-            lo = [num(r["ci_lo"]) / 2.333411 for r in rs]
-            hi = [num(r["ci_hi"]) / 2.333411 for r in rs]
+            m = [num(r["mean_diff_m2"]) / VAR_PILOT for r in rs]
+            lo = [num(r["ci_lo"]) / VAR_PILOT for r in rs]
+            hi = [num(r["ci_hi"]) / VAR_PILOT for r in rs]
             ax.errorbar(ks, m, yerr=[[a - b for a, b in zip(m, lo)], [b - a for a, b in zip(m, hi)]], ls=ls, marker=mk,
                         ms=3, lw=0.9, capsize=2, color=COLORS.get(who, "k"), label=f"{who}: {kind}")
     ax.axhline(0, color="k", lw=0.5)
@@ -270,7 +276,14 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--export-curves", action="store_true")
     ap.add_argument("--runs", type=Path)
+    ap.add_argument("--results", type=Path, help="default results/v2 (other folders: testing only)")
+    ap.add_argument("--out", type=Path, help="default report/v2; figures/ and tables/ go inside")
     a = ap.parse_args(argv)
+    global RES, FIG, TAB
+    if a.results:
+        RES = a.results
+    if a.out:
+        FIG, TAB = a.out / "figures", a.out / "tables"
     if a.export_curves:
         export_curves(a.runs, RES / "curves.csv")
     M = Metrics(RES / "agg" / "seed_metrics.csv")
