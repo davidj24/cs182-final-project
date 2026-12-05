@@ -30,7 +30,7 @@ Sources: Ed 8580860 (V2), Ed 8544232 (requirements).
 | A6 | Seed aggregation tables/figures | done (tried on smoke runs) |
 | A7 | 5090 run script (resumable, evaluates each run) and smoke test | done: `run_v2.py`, `RUN_5090.md`; smoke-tested on the laptop, not yet on the 5090 |
 | A8 | Fallback 20k-step seeds on the GTX 1650 (about 86 min each, AC power only) | not run: laptop on battery |
-| A9 | V2 report draft: methods for noise and selection; map each review comment to a change | draft `main.tex` written; review comments still needed |
+| A9 | V2 report draft: methods for noise and selection; cover V1 section 5.1 and the course requirements | draft `main.tex` written, planned from V1 section 5.1 (no reviews posted) |
 
 ### Findings so far (reference estimators only; no V2 transformer runs yet)
 - Noise raises Bayes error from about 3e-12 to 8e-5 (standardized, E1 with 10 pushes), so it is informative.
@@ -55,7 +55,7 @@ Priority 1 is about 5-6 h; everything is about 7-9 h including evaluation. Comma
 To fit the V2 deadline, priority 1 should start by **Sunday morning**.
 
 ## C. Needs David or teammates
-1. Sign in to CMT (or send the round-1 reviews of our submission).
+1. No round-1 reviews to address: CMT showed none for our V1 submission on Dec 4. If a teammate has any, fold them in.
 2. Boot the 5090 into Linux and run `RUN_5090.md`, or make it reachable.
 3. Every member: confirm a CMT account and its email.
 4. Teammates: who writes which part of V2; whether anyone has edited the Overleaf or has work not pushed.
