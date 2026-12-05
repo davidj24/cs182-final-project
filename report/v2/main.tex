@@ -18,6 +18,7 @@ CS 182/282A Final Project, Report V2 (draft for peer review)\\
 {\small Code: \url{https://github.com/davidj24/cs182-final-project/tree/v2-prep}}}
 
 \newcommand{\inprog}[1]{\textbf{[In progress]}~#1}
+\input{tables/numbers.tex}
 
 \begin{document}
 \maketitle
@@ -35,9 +36,9 @@ A falling error-versus-context curve does not show \emph{why} the model improves
 
 \textbf{Hypotheses} (from our proposal). \textbf{H1}: the transformer approaches the optimal estimator once the context size reaches the number of unknowns, $c=2$. \textbf{H2}: it needs pushes that differ in \emph{force}; pushes differing only in duration add no new information. \textbf{H3}: redundant pushes do not hurt, and under measurement noise repeated pushes help. \textbf{H4}: these patterns persist outside the training range.
 
-\textbf{What this draft contains.} A pilot with one trained model that tests H1, H2, the noise-free part of H3 and one direction of H4, plus a shorter two-run ablation of the training loss. H1 is not supported at the precision the reference reaches. H2 is partly supported by the reference but unresolved for the transformer. Multiple seeds and measurement noise are still in progress (Section~\ref{sec:progress}).
+\textbf{What this report contains.} Five training configurations with three seeds each (one for fp32), tested on noise-free and noisy data against an exact Bayes reference. H1 is not supported at the precision the reference reaches without noise. Under measurement noise, H2 and H3 are supported: the transformer's gains from force diversity and from fresh measurements match what the information allows. H4 is only partly tested.
 
-\textbf{Changes since the proposal.} (i) The planned free-cube MuJoCo~\cite{todorov2012} contact scene failed our validation and was replaced by an idealized 1D sliding block (Appendix~\ref{app:contact}). All claims are about those ideal dynamics, not realistic contact. (ii) The pilot uses 1,000 training cubes, not about 10,000. (iii) It has one training seed and no noise. (iv) We use our own compact PyTorch implementation of a GPT-2-style model rather than the code of Garg et al.
+\textbf{Changes since the proposal.} (i) The planned free-cube MuJoCo~\cite{todorov2012} contact scene failed our validation and was replaced by an idealized 1D sliding block (Appendix~\ref{app:contact}). All claims are about those ideal dynamics, not realistic contact. (ii) The main configurations use 1,000 training cubes; one configuration uses 10,000 as proposed. (iii) Measurement noise was added in V2. (iv) We use our own compact PyTorch implementation of a GPT-2-style model rather than the code of Garg et al.
 
 \section{Related work}
 \textbf{In-context learning of function classes.} Brown et al.~\cite{brown2020} showed that a large language model can perform tasks from a few demonstrations in its prompt. Garg et al.~\cite{garg2022} made this measurable: a small transformer trained from scratch on sequences $(x_1,f(x_1),\dots)$ with $f$ drawn from a function class performs comparably to the optimal least-squares estimator on linear functions, and also learns sparse linear functions, decision trees and two-layer networks. We adopt their logic and model size. Our unknowns are two physical parameters that enter nonlinearly, and the information in a context can be changed by choosing forces while holding its length fixed.
@@ -60,7 +61,7 @@ Therefore $y\equiv d/(FT^2)=AF-B$ is a line in $F$. Two consequences define our 
 \subsection{Simulator and data}\label{sec:data}
 The data come from MuJoCo with one slide joint. At each 1 ms step, our code applies the push and an explicit Coulomb friction force $\mu mg$ opposing motion (if friction can cancel the push and remaining momentum within a step, the velocity is set to zero); contact is disabled. A rollout ends once the force is off and speed has stayed below $10^{-4}$ m/s for 50 steps. Over 2,000 settings the simulator agrees with Eq.~\eqref{eq:law} with median relative error $3.4\times10^{-7}$ (95th percentile $2.4\times10^{-6}$). Because the simulator implements this law, that agreement checks the implementation only; it is not evidence about real contact physics.
 
-Cubes are sampled as $m\sim$ log-uniform$[0.5,1.5]$ kg and $\mu\sim$ uniform$[0.3,0.6]$. Pushes are sampled independently of the cube as $F\sim$ uniform$[13,26]$ N and $T=k\cdot 1$\,ms with $k$ uniform on $\{100,\dots,200\}$. The lowest force exceeds the largest friction force ($0.6\cdot1.5\cdot9.81=8.8$ N), so every in-range push moves the cube. The training set has 1,000 cubes with 32 pushes each. The validation set has 100 other cubes and 1,000 fixed 11-push sequences. Each experiment uses further, disjoint cubes: 100 (E1), 50 (E2), 50 (E3) and 50 heavy cubes (E4). All normalization constants come from the training split only. This pilot has no measurement noise.
+Cubes are sampled as $m\sim$ log-uniform$[0.5,1.5]$ kg and $\mu\sim$ uniform$[0.3,0.6]$. Pushes are sampled independently of the cube as $F\sim$ uniform$[13,26]$ N and $T=k\cdot 1$\,ms with $k$ uniform on $\{100,\dots,200\}$. The lowest force exceeds the largest friction force ($0.6\cdot1.5\cdot9.81=8.8$ N), so every in-range push moves the cube. The training set has 1,000 cubes with 32 pushes each. The validation set has 100 other cubes and 1,000 fixed 11-push sequences. Each experiment uses further, disjoint cubes: 100 (E1), 50 (E2), 50 (E3) and 50 heavy cubes (E4). All normalization constants come from the training split only.
 
 \subsection{Transformer}\label{sec:model}
 \begin{figure}[t]
@@ -98,7 +99,9 @@ Position $j$ has $j-1$ context pushes, so one model is trained for every context
 with measurement noise $\sigma_d=0$ in the pilot. The small term $\tau=9.5\times10^{-7}f+10^{-4}$ m allows for numerical mismatch between simulator and formula. The integral uses adaptive nested quadrature because the posterior is very narrow (Appendix~\ref{app:bayes}). Because of $\tau$, this is optimal for a slightly softened likelihood, so at very small errors it is not a strict lower bound. A \textbf{broad-prior Bayes} ($m\sim$ log-uniform$[0.35,2.0]$, $\mu\sim$ uniform$[0.2,0.7]$) is used for heavy cubes. A \textbf{physics fit} uses the context alone. If it contains pushes at the query force, it fits $d=hT^2$ to them, $h=\sum_i d_iT_i^2/\sum_i T_i^4$, and predicts $hT_q^2$. Otherwise, if two moving pushes have forces at least 3 N apart, it fits $(A,B)$ in Eq.~\eqref{eq:law} by least squares. Otherwise it reports \emph{not determined}. The \textbf{no-context} baseline is each method at $c=0$. The \textbf{oracle} (true $m,\mu$) reproduces the target exactly.
 
 \subsection{Experiments, metrics and controls}\label{sec:exps}
-All experiments evaluate the same frozen checkpoint. Each compares conditions on the same cubes and, within an experiment's paired cells, the same query.
+\textbf{Configurations (new in V2).} Each changes one setting against \emph{base} (the pilot settings above): \emph{ctx} computes the loss on positions 1--10 only; \emph{noise} trains with measurement noise (below); \emph{cubes10} uses 10,000 training cubes, with test cases identical to base's; \emph{fp32} disables TF32 matrix multiplication. All train for 150,000 steps with seeds 0, 1, 2 (fp32: seed 0 only).
+
+All experiments evaluate frozen checkpoints. Each compares conditions on the same cubes and, within an experiment's paired cells, the same query.
 
 \textbf{E1, amount of context} (100 cubes): each cube has one ordered list of 10 random context pushes and one random query; $c\in\{0,1,2,4,8,10\}$ uses the first $c$.
 
@@ -128,167 +131,89 @@ New-force query & B: one force $\ge3$ N from $F_q$ ($c=2,4$) & D: all $\ge3$ N f
 
 \textbf{E4, out of range} (50 cubes): as E1, with $m\sim$ log-uniform$[1.5,2.0]$ kg, $c\in\{0,2,10\}$, no retraining.
 
-\textbf{Metrics.} We report standardized MSE, the squared error against the clean displacement divided by the training variance of $d$ ($2.33$ m$^2$, the same denominator for every method), and median relative error $|\hat d-d|/d$. The proposal's NMSE$(c)=$MSE$(c)/$MSE$(0)$ would use a different denominator for each method, so we use a shared one. \textbf{Uncertainty:} error bars are $\pm1$ standard error of the squared error across test cubes. For paired contrasts we give the mean per-cube difference in squared error with a 95\% bootstrap interval (2,000 resamples of cubes). We pair by cube because cube-to-cube difficulty varies widely and cancels in the difference. Both describe variation over \emph{test cubes for one trained model}, which is the right measure for asking whether a gap for \emph{this} model would persist on new cubes. They do not include training-seed variation, which we have not measured.
+\textbf{Metrics.} We report standardized MSE, the squared error against the clean displacement divided by the training variance of $d$ ($2.33$ m$^2$, the same denominator for every method), and median relative error $|\hat d-d|/d$. The proposal's NMSE$(c)=$MSE$(c)/$MSE$(0)$ would use a different denominator for each method, so we use a shared one. \textbf{Uncertainty:} error bars are $\pm1$ standard error over seeds. For paired contrasts we give the mean per-cube difference in squared error with a 95\% bootstrap interval (2,000 resamples of cubes). We pair by cube because cube-to-cube difficulty varies widely and cancels in the difference. These describe variation over \emph{test cubes} for fixed trained models; we compute them on squared errors averaged over seeds. Separately, we give the mean and standard error over the three seeds, which describe variation over retraining. Neither contains the other, so we report both. A configuration's numbers are divided by the pilot training variance even when its own training set differs (cubes10: 2.25 m$^2$).
 
 \textbf{Controls and remaining confounds.} Cubes are disjoint across splits, actions are independent of the hidden parameters, and all methods score the same items. E1 uses nested prefixes. However: (i) training contexts use random forces, so E2's single-force contexts are themselves a shift from training, and a same-versus-distinct gap in the transformer could partly reflect familiarity rather than information; (ii) the transformer and Bayes do not receive equal advantages, since Bayes is given the law and prior; it is a bound on what the context supports, not a competitor trained with equal resources; (iii) in E4 the force and duration ranges are unchanged, but heavier cubes slide shorter distances, which changes the scale of both inputs and errors; (iv) E3 changes length and duplication together, because there is no control that appends equally uninformative \emph{fresh} pushes.
 
 \section{Results}
-Unless stated otherwise, numbers below come from the pilot run of Nov.\ 16 (seed 0, checkpoint at step 118,000) and its saved result tables, which we later reproduced from the checkpoint on a second machine (Appendix~\ref{app:repro}).
+V2 results come from runs of 150,000 steps: base, ctx, noise and cubes10 with seeds 0, 1 and 2, and fp32 with seed 0 (Section~\ref{sec:exps}). Each run is evaluated at the checkpoint with the lowest validation loss over positions 1--10, a rule fixed before the runs. A value written $a\pm b$ is the mean and standard error over seeds. A bracketed interval is a 95\% paired bootstrap interval over test cubes, computed on squared errors averaged over seeds; an asterisk marks intervals that exclude zero. Standardized MSE (sMSE) divides by the pilot training variance for every configuration. Numbers from the one-seed V1 pilot are labeled as such.
 
 \subsection{Training}
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.93\linewidth]{figures/fig_training.pdf}
-\caption{Training loss (mean over 50-step windows) and validation loss (every 1,000 steps), standardized MSE over all 11 positions, logarithmic $y$-axis so that late changes stay visible. Left: full run; right: first 6,000 steps. One seed, so no error band. The plateau near $0.06$ is almost entirely the no-context position.}
+\includegraphics[width=0.93\linewidth]{figures/fig_v2_curves.pdf}
+\caption{Training (dotted, mean over 500-step windows) and validation loss (solid, every 1,000 steps), mean over seeds with $\pm1$ SE bands, log axis. Left: all 11 positions; right: validation positions 1--10. ctx does not train position 0, so its all-position curve is not comparable with the others. The noise runs are validated on noisy inputs, so their level is not comparable either.}
 \label{fig:train}
 \end{figure}
-Training and validation loss track each other (Figure~\ref{fig:train}), and training was stable. The curves hide an important fact (Figure~\ref{fig:perpos}, in the appendix). At position 0, with no context, no method can identify the cube, and its error (0.675) makes up 99.95\% of the average loss. At positions 1--10 the error is between $2.6\times10^{-5}$ and $6.6\times10^{-5}$. So selecting the checkpoint by average validation loss selects mostly on no-context error. The best checkpoint (loss 0.0614, step 118,000) and the final one (0.0619) differ little in aggregate but, as Section~\ref{sec:e2} shows, can differ on the contrast we care about.
+All runs trained stably (Figure~\ref{fig:train}). Validation loss over positions 1--10 at the selected checkpoint was \V{val-base} for base, \V{val-ctx} for ctx, \V{val-cubes10} for cubes10 and \V{val-fp32} for fp32 (one seed). In the pilot, position 0 made up 99.95\% of the average loss, which is why the selection rule ignores it.
 
-\subsection{E1: context helps, then the transformer plateaus}
+\subsection{E1: every configuration plateaus far above Bayes}
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.93\linewidth]{figures/fig_e1.pdf}
-\caption{E1 on 100 unseen cubes. Left: standardized MSE ($\pm1$ SE over cubes; lower bars are clipped where the SE is comparable to the mean). Right: median relative error. Logarithmic $y$-axes are needed because methods differ by up to eleven orders of magnitude. The physics fit is plotted only where determined (56/100 cubes at $c=2$, 99/100 at $c=4$, all at $c\ge8$), so its points are not over the same cubes as the others.}
+\includegraphics[width=0.93\linewidth]{figures/fig_v2_e1.pdf}
+\caption{E1, sMSE against context size on 100 unseen cubes (mean over seeds, $\pm1$ SE over seeds; log axis). Left: noise-free test set. Right: noisy test set. Dashed: Bayes with the training prior.}
 \label{fig:e1}
 \end{figure}
 \begin{table}[t]
-\centering\small
-\caption{E1 median relative error (\%). Same 100 cubes at every $c$.}
+\centering\footnotesize
+\caption{E1 sMSE, mean $\pm$ SE over $n$ seeds. The physics fit is averaged only over the cases it determines (count shown when not all 100).}
 \label{tab:e1}
-\begin{tabular}{lcccccc}
-\toprule
-Context size $c$ & 0 & 1 & 2 & 4 & 8 & 10\\
-\midrule
-Transformer & 56.3 & 0.570 & 0.426 & 0.437 & 0.334 & 0.338\\
-Bayes, training prior & 55.2 & 0.458 & $5.8\times10^{-5}$ & $2.8\times10^{-5}$ & $2.1\times10^{-5}$ & $2.2\times10^{-5}$\\
-\bottomrule
-\end{tabular}
+\setlength{\tabcolsep}{3pt}
+\input{tables/tab_v2_e1.tex}
 \end{table}
-At $c=0$ the transformer's MSE is statistically indistinguishable from Bayes' (paired difference $-0.028$ m$^2$, 95\% interval $[-0.127, 0.059]$): it has learned roughly the prior-average prediction. A single push lowers median error from 56.3\% to 0.57\% (Table~\ref{tab:e1}, Figure~\ref{fig:e1}), so the model clearly uses its context. From $c=2$ the transformer shows no clear further improvement (standardized MSE between $2.4$ and $3.3\times10^{-5}$), while Bayes improves from $3.1\times10^{-7}$ at $c=2$ to $2.1\times10^{-11}$ or below from $c=4$ on. A 0.43\% error is accurate in practical terms, but it is far from what the two observations permit: \textbf{H1 is not supported}, since the second observation does not bring the transformer close to the optimal estimator. We do not know the main cause of the plateau. A short ablation (Section~\ref{sec:ablation}) indicates that the loss weighting above contributes but does not close the gap; the number of training cubes (1,000), optimization and numerical precision remain untested.
+\begin{table}[t]
+\centering\footnotesize
+\caption{E1, each configuration minus base on the same test cases, sMSE. Middle: seed-averaged errors, bootstrap over cubes. Right: seed-matched differences, SE over seeds (``--'' with one seed). cubes10's test cases equal pilot\_v1's.}
+\label{tab:configs}
+\setlength{\tabcolsep}{3pt}
+\input{tables/tab_v2_configs.tex}
+\end{table}
+One context push lowers base's median relative error from \V{e1-nf-base-c0-mre}\% to \V{e1-nf-base-c1-mre}\% (Bayes: \V{e1-nf-bayes-c1-mre}\%). After that the transformer improves slowly, reaching sMSE \V{e1-nf-base-c10} at $c=10$, while Bayes falls to \V{e1-nf-bayes-c10} (Table~\ref{tab:e1}, Figure~\ref{fig:e1}). \textbf{H1 is not supported}: two observations do not bring any configuration close to the optimal estimator.
+
+We tested three candidate causes of the plateau, one change each (Table~\ref{tab:configs}). \emph{Loss on positions 1--10 only} (ctx) changes base's contextual error by \V{cfg-ctx-c2} at $c=2$ and \V{cfg-ctx-c10} at $c=10$, so loss dominance by the no-context position contributes, as a short V1 ablation suggested (Appendix~\ref{sec:ablation}). ctx's position-0 output is untrained (sMSE \V{e1-nf-ctx-c0} at $c=0$) and is not interpreted. \emph{Ten times more training cubes} (cubes10) changes it by \V{cfg-cubes10-c2} and \V{cfg-cubes10-c10}. \emph{Full float32 matrix multiplication} (fp32, one seed) changes it by \V{cfg-fp32-c2} and \V{cfg-fp32-c10}. The best configuration at $c=10$ still has an error many orders of magnitude above Bayes'. Training length and model size remain untested.
 
 \subsection{Why one push already works}\label{sec:onepush}
-A 0.57\% error after one observation looks suspicious, because one equation cannot fix two unknowns. The explanation is the prior. One push restricts $(A,B)$ to a line, and the bounded ranges cut that line to a short segment along which predictions at other forces barely change. For example, cubes $(m,\mu)=(1.0, 0.450)$ and $(1.2, 0.3244)$ give the same 0.794 m for a 20 N, 150 ms push, yet their predictions at 24 N differ by only 0.75\%. Exact Bayes at $c=1$ reaches 0.458\% median error, so the transformer's MSE ($1.31\times10^{-4}$ m$^2$) is about 1.6 times that of the best achievable ($8.2\times10^{-5}$ m$^2$). We also audited the pipeline for leakage. Writing the true query outcome into the query's outcome slot changes the prediction by exactly zero; swapping in another cube's context raises median error to 71\%; and scaling the observed $d_1$ by 1.01 scales the prediction almost as exact Bayes does (elasticity 0.995 vs.\ 1.001). These checks found no leak. The practical consequence is that this prior makes one push very informative, which leaves little room for later pushes to matter at the transformer's accuracy.
+A sub-percent error after one observation looks suspicious, because one equation cannot fix two unknowns. The explanation is the prior. One push restricts $(A,B)$ to a line, and the bounded ranges cut it to a short segment along which predictions at other forces barely change. For example, $(m,\mu)=(1.0, 0.450)$ and $(1.2, 0.3244)$ give the same 0.794 m for a 20 N, 150 ms push, but their predictions at 24 N differ by only 0.75\%. Exact Bayes at $c=1$ reaches \V{e1-nf-bayes-c1-mre}\% median error. Leakage audits on the V1 pilot found no leak: writing the true query outcome into the query's outcome slot changes the prediction by exactly zero, swapping in another cube's context raises median error to 71\%, and scaling the observed $d_1$ by 1.01 scales the prediction almost as exact Bayes does (elasticity 0.995 vs.\ 1.001). This prior makes one push very informative and leaves little room for later pushes in noise-free data.
 
-\subsection{E2: does force diversity matter?}\label{sec:e2}
+\subsection{Noise-free E2 and E3}\label{sec:e2}
+On the new-force query, the same-force minus distinct-force difference (cell B $-$ D, $10^{-5}$ sMSE) is \V{e2-pilot_v1-bayes_train-BD-c2} for Bayes at $c=2$, \V{e2-pilot_v1-base-BD-c2} for base and \V{e2-pilot_v1-ctx-BD-c2} for ctx; at $c=4$ it is \V{e2-pilot_v1-bayes_train-BD-c4}, \V{e2-pilot_v1-base-BD-c4} and \V{e2-pilot_v1-ctx-BD-c4}. So the transformer gains from force diversity by roughly the absolute amount Bayes does. However, this information effect is about as large as the transformer's own error, and with distinct forces Bayes reaches $\sim\!10^{-10}$ or below, which no configuration approaches. Noise-free data with this prior is therefore a weak test of \textbf{H2}. Appending $k$ exact copies (E3) changes base's sMSE by \V{e3-pilot_v1-base-k1}, \V{e3-pilot_v1-base-k2} and \V{e3-pilot_v1-base-k4} ($10^{-5}$; $k=1,2,4$): duplication has no detectable systematic cost, the noise-free half of \textbf{H3}.
+
+\subsection{Measurement noise: the transformer tracks Bayes}\label{sec:noise}
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.93\linewidth]{figures/fig_e2.pdf}
-\caption{E2 on 50 cubes: standardized MSE ($\pm1$ SE over cubes, log $y$-axis). Solid lines: same-force contexts (cells A, B); dashed: distinct-force contexts (C, D). Left: familiar-force query; right: new-force query.}
-\label{fig:e2}
+\includegraphics[width=0.93\linewidth]{figures/fig_v2_noise.pdf}
+\caption{Paired information contrasts on noisy test sets (95\% bootstrap intervals over cubes, seed-averaged errors). Left: E2 new-force query, same-force minus distinct-force, on the original 50 cubes and the added 500 cubes. Right: E3N, fresh measurements or new durations minus exact copies at equal length. Below zero means the new information helped.}
+\label{fig:noise}
 \end{figure}
 \begin{table}[t]
-\centering\small
-\caption{E2 new-force query: paired difference in squared error, same-force minus distinct-force (cell B $-$ cell D), in $10^{-5}$ m$^2$ with 95\% bootstrap intervals over 50 cubes. Positive means diversity helped.}
-\label{tab:e2}
-\begin{tabular}{lcc}
-\toprule
- & $c=2$ & $c=4$\\
-\midrule
-Bayes, training prior & $+5.25$ $[2.49, 8.49]$ & $+3.15$ $[1.93, 4.59]$\\
-Transformer, selected checkpoint (step 118k) & $+5.22$ $[1.52, 10.2]$ & $-0.93$ $[-6.62, 2.81]$\\
-Transformer, final checkpoint (150k, sensitivity) & $+4.36$ $[0.38, 9.41]$ & $+3.00$ $[0.47, 6.24]$\\
-\bottomrule
-\end{tabular}
+\centering\footnotesize
+\caption{Information contrasts on the noisy test sets, units of $10^{-4}$ sMSE, 95\% bootstrap intervals over cubes. E2: positive means distinct forces helped. E3N ($c=2+k$): negative means new measurements helped more than exact copies.}
+\label{tab:contrasts}
+\setlength{\tabcolsep}{3pt}
+\input{tables/tab_v2_contrasts.tex}
 \end{table}
-The reference behaves as the physics predicts (Figure~\ref{fig:e2}, right). With a new-force query, same-force contexts leave Bayes at a standardized MSE of $2.2$ and $1.3\times10^{-5}$ ($c=2,4$), while distinct forces take it to $1.2\times10^{-10}$ and below. So the design does create two equal-length contexts with different information. For the transformer, diversity helps at $c=2$ by about as much as it helps Bayes in absolute squared error (Table~\ref{tab:e2}). At $c=4$ the selected checkpoint shows no benefit, but the final checkpoint of the \emph{same run} shows one with an interval excluding zero. We therefore call E2 at $c=4$ \textbf{inconclusive}. In every case the transformer's error with distinct forces (1 to $3\times10^{-5}$) stays many orders of magnitude above Bayes', so it does not exploit diversity as an exact reasoner could. With a familiar-force query (left panel) we see no reliable difference between the two context types for the transformer; the difference there at $c=2$ ($-1.8\times10^{-5}$ m$^2$, interval including zero) is about a third of the size of the new-force effect, a reminder of how noisy contrasts at this scale are.
+\begin{table}[t]
+\centering\footnotesize
+\caption{Transformer minus Bayes (training prior) on the noisy test sets, as a percentage of Bayes' MSE on the same cases (95\% bootstrap interval over cubes). On heavy cubes the training-prior Bayes cannot represent $m>1.5$ kg, so it is not optimal there.}
+\label{tab:vsbayes}
+\setlength{\tabcolsep}{3pt}
+\input{tables/tab_v2_vs_bayes.tex}
+\end{table}
+With $\sigma_d=0.048$ m, Bayes' error rises to \V{e1-noisy-bayes-c2} at $c=2$ and \V{e1-noisy-bayes-c10} at $c=10$, so information differences become large relative to the transformer's noise-free floor. The model trained with noise reaches \V{e1-noisy-noise-c2} and \V{e1-noisy-noise-c10}; its excess over Bayes is \V{vsb-noise-noise_v1-E1-c2} at $c=2$ and \V{vsb-noise-noise_v1-E1-c10} at $c=10$ (Table~\ref{tab:vsbayes}). The base model, trained without noise and tested on the same noisy contexts, is worse (excess \V{vsb-base-noise_v1-E1-c10} at $c=10$; noise minus base \V{cfg-noise-c10}, Table~\ref{tab:configs}).
 
-The scale matters for interpreting \textbf{H2}. The information effect, as measured by what same-force Bayes cannot recover ($\sim\!10^{-5}$), is about as large as the transformer's own error floor. Noise-free data with this prior is therefore a weak test of H2 for a model at this accuracy.
+\textbf{E2 under noise.} On the original 50 cubes, Bayes' new-force contrast at $c=2$ has an interval that includes zero (Table~\ref{tab:contrasts}), so the test had little power even for the optimal estimator. After seeing this in the Bayes-only evaluation, and before evaluating any transformer on it, we added a separate evaluation set of 500 new cubes with the same design and noise rule (no training, step, seed or selection change). Both sets are reported. On 500 cubes the noise model's diversity benefit is \V{e2-noise_e2big_v1-noise-BD-c2} at $c=2$ and \V{e2-noise_e2big_v1-noise-BD-c4} at $c=4$, against \V{e2-noise_e2big_v1-bayes_train-BD-c2} and \V{e2-noise_e2big_v1-bayes_train-BD-c4} for Bayes ($10^{-4}$ sMSE). With a familiar-force query, a context at exactly the query force is better than distinct forces at $c=2$ for both (A $-$ C: \V{e2-noise_e2big_v1-noise-AC-c2} and \V{e2-noise_e2big_v1-bayes_train-AC-c2}). This supports \textbf{H2} in the sense that matters here: the transformer's gain from force diversity matches the gain the information allows.
 
-\subsection{E3: duplicated observations (noise-free)}
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.93\linewidth]{figures/fig_e3_e4.pdf}
-\caption{Left: E3, mean absolute change of the prediction relative to $k=0$ after appending $k$ exact copies, divided by the training standard deviation of $d$ ($\pm1$ SE over 50 cubes). Bayes and the physics fit change by exactly zero because they remove copies (not drawable on a log axis, so the axis is linear). Right: E4, standardized MSE in and out of the training mass range (log axis).}
-\label{fig:e3e4}
-\end{figure}
-Appending copies moves the transformer's prediction by 3.2, 1.9 and 2.6 mm on average for $k=1,2,4$ (largest 11 mm), whereas references do not move (Figure~\ref{fig:e3e4}, left). Its error stays between $2.2$ and $2.7\times10^{-5}$, within one standard error. Duplication perturbs the prediction slightly without a detectable systematic cost. This covers only the noise-free half of \textbf{H3}.
+\textbf{E3N: copies versus new measurements.} At equal length, eight exact copies leave the noise model's error at \V{e3n-noise-copy-k8} (no copies: \V{e3n-noise-copy-k0}), while eight fresh measurements lower it to \V{e3n-noise-fresh-k8}; Bayes gives \V{e3n-bayes-copy-k8} and \V{e3n-bayes-fresh-k8}. The fresh-minus-copy contrast of the noise model matches Bayes' at every $k$ we report (Table~\ref{tab:contrasts}, Figure~\ref{fig:noise}). So the model distinguishes a repeated record from a new measurement of the same action, the noisy half of \textbf{H3}. Base, never trained with noise, also benefits from new measurements but has larger error throughout.
 
 \subsection{E4: heavier cubes than in training}
-\begin{table}[t]
-\centering\small
-\caption{Median relative error (\%) for in-range (100 cubes) and heavy (50 cubes) tests.}
-\label{tab:e4}
-\begin{tabular}{llccc}
-\toprule
-Set & $c$ & Transformer & Bayes (training prior) & Bayes (broad prior)\\
-\midrule
-In range & 2 & 0.43 & $5.8\times10^{-5}$ & $5.3\times10^{-5}$\\
-In range & 10 & 0.34 & $2.2\times10^{-5}$ & $2.1\times10^{-5}$\\
-Heavy & 0 & 544 & 543 & 933\\
-Heavy & 2 & 2.36 & 1.99 & $3.9\times10^{-4}$\\
-Heavy & 10 & 2.27 & 1.56 & $8\times10^{-5}$\\
-\bottomrule
-\end{tabular}
-\end{table}
-On heavy cubes the transformer still gains from context (544\% to 2.3\%, Table~\ref{tab:e4}), but at $c=10$ its median relative error is about seven times its in-range value. Two readings need care. First, standardized MSE looks the same in and out of range (Figure~\ref{fig:e3e4}, right) only because heavy cubes slide shorter distances; relative error shows the degradation. Second, the transformer beats training-prior Bayes in MSE on heavy cubes, but that estimator cannot represent $m>1.5$ kg; in median relative error the transformer is slightly worse than it, and far worse than broad-prior Bayes. E2 and E3 were not repeated out of range, so \textbf{H4} is only partly tested.
-
-\subsection{Ablation: does the no-context position cause the plateau?}\label{sec:ablation}
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.93\linewidth]{figures/fig_ablation.pdf}
-\caption{Loss-weighting ablation, one seed per run. Left: validation standardized MSE averaged over positions 1--10, every 500 steps (log axis, since it falls by orders of magnitude). Right: the same by position for the final checkpoints (linear axis from zero). Same 1,000 validation sequences; no error bands, since there is one run each.}
-\label{fig:ablation}
-\end{figure}
-\begin{table}[t]
-\centering\small
-\caption{Ablation on E1 (same 100 cubes), final checkpoints. A $-$ B is the paired difference in squared error ($10^{-5}$ m$^2$; positive favors B) with a 95\% bootstrap interval over cubes, which does not include variation across seeds.}
-\label{tab:ablation}
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{llccccc}
-\toprule
-& Context size $c$ & 1 & 2 & 4 & 8 & 10\\
-\midrule
-Std.\ MSE ($10^{-5}$) & A & 5.37 & 4.99 & 3.28 & 2.73 & 2.56\\
-& B & 4.10 & 2.39 & 2.18 & 2.23 & 1.97\\
-Median rel.\ error (\%) & A & 0.62 & 0.55 & 0.41 & 0.44 & 0.51\\
-& B & 0.63 & 0.46 & 0.29 & 0.36 & 0.32\\
-Paired A $-$ B & mean & 3.0 & 6.1 & 2.6 & 1.2 & 1.4\\
-& interval & $[-0.4, 6.6]$ & $[2.5, 10.4]$ & $[1.2, 4.0]$ & $[-0.3, 3.2]$ & $[-0.1, 3.2]$\\
-\bottomrule
-\end{tabular}
-\end{table}
-Because position 0 supplies almost all of the loss, it might take training capacity away from the contextual positions. We tested this with two runs of 20,000 steps (about 86 minutes each on one GTX 1650) with the same data, seed, model code and settings (warmup scales with the budget, here 1,000 steps). \textbf{A} uses the loss of Section~\ref{sec:model} over positions 0--10; \textbf{B} drops position 0 and averages over positions 1--10. We wrote down the comparison before training (\texttt{ABLATION\_PLAN.md}): final checkpoints, compared at $c\ge1$. B's $c=0$ output is untrained and is not interpreted.
-
-B has lower validation error at each of positions 1--10 (mean $2.76$ against $3.85\times10^{-5}$, 28\% lower; Figure~\ref{fig:ablation}). On E1 its standardized MSE is lower at every $c\ge1$, by 18--52\% for $c\ge2$, with paired intervals excluding zero only at $c=2$ and $4$ (Table~\ref{tab:ablation}). As a check chosen after seeing the results, B was also lower at all 20 validation evaluations from step 10,500 on. This matters because A's error on positions 1--10 can change by more than 50\% between neighboring evaluations, and its final value happens to be its lowest. On E2, B's mean squared error is lower in all nine cell-and-$c$ combinations (they share cubes, so they are not independent tests).
-
-By our rule, \textbf{loss dominance contributes to the contextual error at this budget, but removing it does not close the gap to the reference}: B's median relative error at $c=2$--$10$ is still 0.29--0.46\%, against at most $6\times10^{-5}$\% for Bayes. We have not shown the mechanism. Dropping position 0 also changes gradient size, although clipping (norm 1) was inactive in every logged step after 10,000 in both runs. On the E2 new-force query (same minus distinct, $10^{-5}$ m$^2$), the $c=4$ contrast remains inconclusive, $0.6$ $[-2.4, 3.4]$ for A and $1.2$ $[-0.3, 2.8]$ for B; at $c=2$ it is $11$ $[-4, 37]$ and $3.6$ $[0.6, 7.3]$. Duplicates still move predictions (mean 5.0--6.4 mm for A, 2.7--3.6 mm for B). One seed at 13\% of the pilot's steps cannot show whether the difference between A and B persists with other seeds or longer training.
-
-The runs also bear on checkpoint selection: in A, validation loss over all positions selects step 18,000, whose error on positions 1--10 ($6.26\times10^{-5}$) is 63\% higher than at the final step.
-
-\subsection{Noisy observations: what the reference can distinguish}\label{sec:noiseref}
-Before training on noisy data we evaluated Bayes alone on the noisy test sets (Table~\ref{tab:noiseref}). Noise raises its error by orders of magnitude from $c=2$ on: with ten context pushes it is $8.0\times10^{-5}$, above the $2.9\times10^{-5}$ that the pilot transformer reaches on noise-free data. On noisy data the reference therefore stops being far below anything the model has achieved. At equal length, fresh measurements and new durations both give lower Bayes error than exact copies (paired 95\% intervals exclude zero for $k=1,2,4,8$). The force-diversity contrast is much weaker: on the new-force query the same-force minus distinct-force difference is $5.8$ $[-7.3, 22]\times10^{-4}$ at $c=2$ and $3.5$ $[0.4, 7.7]\times10^{-4}$ at $c=4$. With 50 cubes, E2 under this noise level has little power even for the optimal estimator, so a null result for the transformer there would not be informative.
-\begin{table}[ht]
-\centering\small
-\caption{Bayes standardized MSE on the same test cubes without and with observation noise.}
-\label{tab:noiseref}
-\begin{tabular}{llcc}
-\toprule
-Test condition & $c$ & Noise-free & Noisy\\
-\midrule
-E1 & 1 & $3.5\times10^{-5}$ & $2.9\times10^{-3}$\\
-E1 & 2 & $3.1\times10^{-7}$ & $6.0\times10^{-4}$\\
-E1 & 4 & $2.1\times10^{-11}$ & $2.2\times10^{-4}$\\
-E1 & 10 & $2.7\times10^{-12}$ & $8.0\times10^{-5}$\\
-E2 B (same force, new query) & 4 & $1.4\times10^{-5}$ & $5.1\times10^{-4}$\\
-E2 D (distinct, new query) & 4 & $2.0\times10^{-14}$ & $1.7\times10^{-4}$\\
-E3N, 8 exact copies & 10 & -- & $5.6\times10^{-4}$\\
-E3N, 8 fresh measurements & 10 & -- & $1.1\times10^{-4}$\\
-E3N, 8 new durations & 10 & -- & $1.6\times10^{-4}$\\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\inprog{\textbf{Transformer under noise.} Three seeds trained with noise, compared on the same noisy test sets with Bayes and with the three noise-free-trained seeds.}
+On 50 cubes with $m\in[1.5,2.0]$ kg, context still helps: base's median relative error falls from \V{e4-pilot_v1-base-c0-mre}\% at $c=0$ to \V{e4-pilot_v1-base-c10-mre}\% at $c=10$, against \V{e1-nf-base-c10-mre}\% in range. Training-prior Bayes is misspecified here (\V{e4-pilot_v1-bayes-c10-mre}\% at $c=10$); on the noisy set the noise model's MSE is below it (Table~\ref{tab:vsbayes}), which shows the reference's prior is wrong for these cubes, not that the transformer is better than possible. In the V1 pilot a broad-prior Bayes reached $8\times10^{-5}$\% at $c=10$. E2 and E3 were not repeated out of range, so \textbf{H4} is only partly tested.
 
 \section{Discussion}
-\textbf{What we learned.} (1) A small transformer trained from scratch uses push history to adapt to unseen cubes within this idealized dynamics. (2) Most of its gain comes from the first push, and an exact estimator shows that this is largely a property of the prior. (3) The transformer stops improving where the optimal estimator keeps improving by many orders of magnitude. (4) An equal-length contrast in information is clearly present for Bayes, but our current model and noise-free design cannot resolve it reliably for the transformer. (5) Average validation loss is a poor selection signal for context-dependent behavior: here it is almost all no-context error, and two checkpoints from one run disagree on a headline contrast. (6) Dropping the no-context position from the loss lowered contextual error in a short one-seed comparison but left most of the gap to the reference.
+\textbf{What we learned.} (1) A small transformer trained from scratch uses push history to adapt to unseen cubes. (2) Most of the gain comes from the first push, and the exact estimator shows that this is largely a property of the prior. (3) Without noise every configuration stops improving where Bayes keeps improving by many orders of magnitude; training only on contextual positions helps but does not close the gap. (4) With measurement noise, where the optimal error is larger, the transformer trained with noise is close to Bayes in E1, E2 and E3N, and its gains from force diversity and from fresh measurements match the gains the information allows. Its accuracy then follows the information in the context, not its length. (5) Average validation loss is a poor selection signal for context-dependent behavior, and a 50-cube contrast can lack power even for the optimal estimator; we found this out from the reference before testing the model.
 
-\textbf{Limitations.} One training seed; 1,000 training cubes; a short run; no measurement noise; small test sets for E2--E4; idealized 1D dynamics that match the analytic reference by construction; structured test contexts that differ from random training contexts; no hyperparameter search. Nothing here supports claims about real contact, real robots or language models.
+\textbf{Limitations.} Three seeds (fp32: one); idealized 1D dynamics that match the analytic reference by construction; one noise level; structured test contexts that differ from random training contexts, so E2's single-force contexts are also a distribution shift; the 500-cube E2 set was added after seeing the 50-cube Bayes result; no hyperparameter search. Nothing here supports claims about real contact, real robots or language models.
 
-\subsection{Work in progress and plan for V2}\label{sec:progress}
-\inprog{\textbf{Runs.} At the pilot's 150,000 steps, three seeds each of: the pilot setting; the loss without position 0; training with noise. Then, as time permits, three seeds with 10,000 training cubes and one run with full float32 matrix multiplication. Each changes one thing against the pilot setting. The code for these runs, the noisy test sets and the seed aggregation is written and tested at small scale.}
-
-\inprog{\textbf{Not yet started:} a log-target variant, longer training, a wider prior, E2 and E3 on heavy cubes.}
+\textbf{Next steps.} A log-target variant and longer training for the noise-free plateau; a wider training prior; E2 and E3N on heavy cubes; probes for $\log m$ and $\mu$ in the residual stream.
 
 \clearpage
 \begin{thebibliography}{99}\small
@@ -374,52 +299,23 @@ The first scene was a free cube (six degrees of freedom) on a plane with MuJoCo 
 \section{Bayes computation and checks}\label{app:bayes}
 With $u=\log m$, the prior is uniform on a box in $(u,\mu)$. After two distinct forces the posterior's relative width is about $10^{-5}$--$10^{-4}$, much narrower than a cell of a plain $400\times400$ grid. The inner integral over $\mu$ uses the fact that $f$ is affine in $1/\mu$ for a moving push, placing 400 nodes on the window that carries the mass. The outer integral over $u$ uses composite 4-point Gauss--Legendre panels that are subdivided where the log-evidence changes quickly. All sums are computed in log space. On 24 hard cases, doubling the resolution and an independent brute-force implementation agreed to $1.4\times10^{-8}$ and $2.0\times10^{-7}$ relative. An independent implementation matched on 80 real test cases with median relative difference $2\times10^{-15}$. A separate review of synthetic adversarial cases had completed 19 of 23 when it was written up.
 
-\section{Additional tables}
+\section{Checkpoint sensitivity}\label{app:ckpt}
 \begin{table}[ht]
-\centering\small
-\caption{Standardized MSE for E1 (100 cubes). Physics fit omitted because it is defined on different subsets.}
-\begin{tabular}{lcccccc}
-\toprule
-$c$ & 0 & 1 & 2 & 4 & 8 & 10\\
-\midrule
-Transformer & 0.642 & $5.6\mathrm e{-5}$ & $3.0\mathrm e{-5}$ & $3.3\mathrm e{-5}$ & $2.4\mathrm e{-5}$ & $2.9\mathrm e{-5}$\\
-Bayes & 0.654 & $3.5\mathrm e{-5}$ & $3.1\mathrm e{-7}$ & $2.1\mathrm e{-11}$ & $8.4\mathrm e{-12}$ & $2.7\mathrm e{-12}$\\
-\bottomrule
-\end{tabular}
+\centering\footnotesize
+\caption{E1 sMSE at three checkpoints of the same runs (mean $\pm$ SE over seeds). best\_ctx is the headline rule; last is the final step; best minimizes validation loss over all 11 positions, which for ctx includes its untrained position 0, so ctx's best row is not meaningful.}
+\label{tab:ckpt}
+\input{tables/tab_v2_ckpt.tex}
 \end{table}
-\begin{table}[ht]
-\centering\small
-\caption{Standardized MSE for E2 (50 cubes), selected checkpoint.}
-\begin{tabular}{llcc}
-\toprule
-Cell & $c$ & Transformer & Bayes\\
-\midrule
-A same-force, familiar & 1 / 2 / 4 & 1.2 / 1.4 / 0.88 $\times10^{-5}$ & 6.9 / 4.3 / 1.9 $\times10^{-14}$\\
-C distinct, familiar & 2 / 4 & 2.1 / 0.97 $\times10^{-5}$ & $6.3\times10^{-11}$ / $2.0\times10^{-14}$\\
-B same-force, new & 2 / 4 & 4.1 / 2.1 $\times10^{-5}$ & 2.2 / 1.3 $\times10^{-5}$\\
-D distinct, new & 2 / 4 & 1.9 / 2.5 $\times10^{-5}$ & $1.2\times10^{-10}$ / $2.0\times10^{-14}$\\
-\bottomrule
-\end{tabular}
-\end{table}
-Using the final instead of the selected checkpoint changes E1 MSE at $c\ge1$ by roughly 1--18\%, in both directions; the heavy-cube median relative error at $c=10$ is 2.1\% and the E3 mean prediction shifts are 3.5, 2.5 and 3.4 mm.
 
-\begin{figure}[h]
-\centering
-\includegraphics[width=0.62\linewidth]{figures/fig_per_position.pdf}
-\caption{Validation standardized MSE at each of the 11 prediction positions for the selected and final checkpoints, on 1,000 fixed validation sequences. Logarithmic axis: position 0 is four orders of magnitude above the rest.}
-\label{fig:perpos}
-\end{figure}
+\section{V1 pilot ablation}\label{sec:ablation}
+Before V2, two one-seed runs of 20,000 steps on one GTX 1650 compared the loss over positions 0--10 (A) with positions 1--10 (B), with the comparison written down before training (\texttt{ABLATION\_PLAN.md}). B had lower E1 sMSE at every $c\ge1$, by 18--52\% for $c\ge2$, with paired intervals excluding zero only at $c=2$ and 4. The ctx configuration repeats this comparison at full length with three seeds (Table~\ref{tab:configs}). Results and logs are in \texttt{results/ablation/}.
 
 \section{Reproducing the figures and tables}\label{app:repro}
-The repository README for \texttt{report/v1} gives the commands. \texttt{scripts/make\_report\_figures.py} regenerates all result plots from the committed training logs and result tables, and \texttt{scripts/make\_report\_tables.py} prints every result table and the quoted result numbers from the same tables.
+\texttt{report/v2/README.md} gives the commands at three levels: (i) figures, tables and every quoted number from the committed CSVs (\texttt{scripts/make\_v2\_report.py}, CPU, under a minute); (ii) the CSVs from the released checkpoints (\texttt{scripts/run\_v2.py}, \texttt{scripts/eval\_e2big\_v2.py}, \texttt{scripts/aggregate\_seeds.py}, \texttt{scripts/paired\_v2.py}); (iii) full retraining. Every number in Section~5 is written by \texttt{make\_v2\_report.py} into \texttt{report/v2/tables/numbers.tex}; none is typed by hand. Checkpoint SHA-256 values are in \texttt{results/v2/checkpoints\_sha256.txt}.
 
-\textbf{Ablation.} \texttt{scripts/train.py} with \texttt{-{}-steps 20000 -{}-eval-every 500} and \texttt{-{}-loss-first-pos 0} (A) or \texttt{1} (B) trains the runs of Section~\ref{sec:ablation}. \texttt{results/ablation/} holds their logs, configurations, E1--E4 tables and the paired comparison written by \texttt{scripts/compare\_ablation.py}. Final checkpoint SHA-256: A \texttt{aa1ea2a6...6172}, B \texttt{255c2166...a6a4}.
+Dataset hashes (first 16 hex digits): pilot\_v1 \texttt{f722c512bae19c38}; noise\_v1 \texttt{f2183d8e42e91eb9}; cubes10\_v1 \texttt{caeef8fc2d923b44}; noise\_e2big\_v1 \texttt{cac82353139c06b3} (\texttt{scripts/make\_e2\_large.py}: 500 cubes from a separate random stream, cube IDs disjoint from and $(m,\mu)$ distinct from all training and validation cubes, evaluation only). Reference-estimator tables recomputed on the V2 machine match the committed ones exactly.
 
-\textbf{V2 data and references.} \texttt{scripts/make\_noisy\_dataset.py} builds the noisy sets from the pilot dataset (dataset hash \texttt{f2183d8e...}); \texttt{scripts/eval\_run.py} without a model gives the reference tables in \texttt{results/v2/}; \texttt{scripts/make\_v2\_ref\_table.py} prints Table~\ref{tab:noiseref}. \texttt{scripts/run\_v2.py} and \texttt{scripts/aggregate\_seeds.py} run and summarize the seed matrix.
-
-\textbf{Independent rerun.} On a second machine (a Windows laptop running Linux through WSL; same MuJoCo 4.0.1, PyTorch 2.6 instead of 2.14) we (i) regenerated the pilot dataset, whose seven content hashes and combined hash match the pilot's; (ii) checked that the two pilot checkpoint files have the SHA-256 values recorded on the day of the pilot; (iii) re-evaluated both checkpoints' validation loss, which matches the logged value to within $2\times10^{-7}$; and (iv) reran E1--E4 for both. In all 12 result tables per checkpoint, reference-estimator values are identical and transformer values differ by at most $0.11\%$ in relative terms (\texttt{scripts/compare\_results.py}). This verifies that the saved results follow from the saved checkpoints and code. It is not an independent check of the experimental design, and it did not retrain the 150,000-step model.
-
-\inprog{The two pilot checkpoints are not yet publicly released; this is required for the final version.} The full pipeline (simulate data, train, evaluate) can be rerun with \texttt{scripts/make\_pilot\_dataset.py}, \texttt{scripts/train.py} and \texttt{scripts/eval\_run.py}. Pilot identifiers: dataset hash \texttt{f722c512...}, training commit \texttt{e6c51af}, evaluation commit \texttt{2f3d53d}, checkpoint SHA-256 \texttt{6101448e...f230}.
+V1 pilot figures and tables are reproduced by \texttt{report/v1/README.md}; an independent rerun of the pilot on a second machine matched the reference tables exactly and transformer values to within 0.11\%.
 
 \section{Use of generative AI}\label{app:ai}
 Generative AI tools (Claude Code, ChatGPT and Gemini Notebook) were used for brainstorming, literature search, code generation and review, planning, running and analyzing experiments, and drafting and editing the text. The authors take responsibility for the content.

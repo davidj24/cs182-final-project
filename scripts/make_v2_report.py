@@ -179,6 +179,7 @@ def fig_curves(curves: list[dict]) -> None:
                 ax.fill_between(steps, [max(a - b, a * 0.2) for a, b in zip(m, se)], [a + b for a, b in zip(m, se)],
                                 color=COLORS[config], alpha=0.2, lw=0)
         ax.set_yscale("log")
+        ax.set_xticks([0, 50_000, 100_000, 150_000], ["0", "50k", "100k", "150k"])
         ax.set_xlabel("training step")
         ax.set_title(title)
     axes[0].set_ylabel("standardized MSE")
@@ -469,6 +470,13 @@ def numbers(M: Metrics, cfg: list[dict], within: list[dict], mvr: list[dict], va
                 continue
             m, lo, hi = (100 * num(r[k]) / (b * VAR_PILOT) for k in ("mean_diff_m2", "ci_lo", "ci_hi"))
             V[key] = f"${m:+.0f}\\%$ $[{lo:+.0f}, {hi:+.0f}]$"
+    # E3N absolute errors (c = 2 + k)
+    for kind in ("copy", "fresh", "newdur"):
+        for k in (0, 1, 2, 4, 8):
+            for config in ("noise", "base"):
+                v = M.get(config, "noise_v1", "e3n", f"E3N/{kind}/k={k}", 2 + k)
+                V[f"e3n-{config}-{kind}-k{k}"] = sci(v[0]) if v else "--"
+            V[f"e3n-bayes-{kind}-k{k}"] = sci(M.ref("noise_v1", "e3n", f"E3N/{kind}/k={k}", 2 + k, "bayes_train"))
     # heavy cubes, median relative error (%)
     for config in ("base", "noise", "ctx", "cubes10"):
         for ds in ("pilot_v1", "noise_v1", "cubes10_v1"):
@@ -495,6 +503,26 @@ def write_numbers(V: dict[str, str]) -> None:
         print(f"  {k} = {v}")
 
 
+def table_ckpt(M: Metrics) -> str:
+    """E1 sMSE at the three checkpoints of each run (sensitivity to the selection rule)."""
+    cs = (1, 2, 10)
+    lines = ["\\begin{tabular}{ll" + "c" * len(cs) + "}", "\\toprule",
+             "Configuration & checkpoint & " + " & ".join(f"$c={c}$" for c in cs) + " \\\\", "\\midrule"]
+    for config, ds in (("base", "pilot_v1"), ("ctx", "pilot_v1"), ("cubes10", "cubes10_v1"), ("fp32", "pilot_v1"),
+                       ("noise", "noise_v1")):
+        rows = []
+        for ckpt in (HEAD, "last", "best"):
+            vals = [M.get(config, ds, "e1", "E1", c, ckpt=ckpt) for c in cs]
+            if any(vals):
+                rows.append(f"{config} & {ckpt.replace('_', chr(92) + '_')} & " + " & ".join(pm(v) for v in vals) + " \\\\")
+        if rows:
+            lines += rows + ["\\addlinespace"]
+    if lines[-1] == "\\addlinespace":
+        lines.pop()
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    return "\n".join(lines) + "\n"
+
+
 def tables(M: Metrics, paired: Path, val: list[dict]) -> None:
     cfg, within, mvr = ((read(paired / f"{n}.csv") if (paired / f"{n}.csv").exists() else [])
                         for n in ("config_vs_config", "within_config", "model_vs_reference"))
@@ -502,6 +530,7 @@ def tables(M: Metrics, paired: Path, val: list[dict]) -> None:
     write_tex("tab_v2_configs.tex", table_configs(cfg))
     write_tex("tab_v2_contrasts.tex", table_contrasts(within))
     write_tex("tab_v2_vs_bayes.tex", table_vs_bayes(mvr, M))
+    write_tex("tab_v2_ckpt.tex", table_ckpt(M))
     write_numbers(numbers(M, cfg, within, mvr, val))
 
 
