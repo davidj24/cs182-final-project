@@ -410,14 +410,99 @@ def table_vs_bayes(mvr: list[dict], M: Metrics) -> str:
     return "\n".join(lines) + "\n"
 
 
-def tables(M: Metrics, paired: Path) -> None:
+# ------------------------------------------------------------------ numbers quoted in the text
+def pct(x: float) -> str:
+    return "--" if x is None or not math.isfinite(x) else f"{x:.2g}" if abs(x) < 10 else f"{x:.0f}"
+
+
+def numbers(M: Metrics, cfg: list[dict], within: list[dict], mvr: list[dict], val: list[dict]) -> dict[str, str]:
+    """Every number the V2 text quotes, keyed for \\V{key} in main.tex. Missing inputs give '--'."""
+    V: dict[str, str] = {}
+    for config in ("base", "ctx", "cubes10", "fp32", "noise"):
+        n = max((r["n_seeds"] for r in M.rows if r["config"] == config and r["checkpoint"] == HEAD), default="0")
+        V[f"nseeds-{config}"] = str(n)
+    for ds, configs in (("pilot_v1", ("base", "ctx", "cubes10", "fp32")), ("noise_v1", ("base", "noise"))):
+        tag = "nf" if ds == "pilot_v1" else "noisy"
+        for c in (0, 1, 2, 4, 10):
+            for config in configs:
+                src = "cubes10_v1" if config == "cubes10" else ds
+                v = M.get(config, src, "e1", "E1", c)
+                V[f"e1-{tag}-{config}-c{c}"] = sci(v[0]) if v else "--"
+                r = M.get(config, src, "e1", "E1", c, metric="median_rel_err")
+                V[f"e1-{tag}-{config}-c{c}-mre"] = pct(100 * r[0]) if r else "--"
+            V[f"e1-{tag}-bayes-c{c}"] = sci(M.ref(ds, "e1", "E1", c, "bayes_train"))
+            r = M.ref(ds, "e1", "E1", c, "bayes_train", metric="median_rel_err")
+            V[f"e1-{tag}-bayes-c{c}-mre"] = sci(100 * r) if r is not None else "--"
+    # configuration minus base on E1, as % of base's MSE on the same cases (bootstrap over cubes)
+    for a, ds in (("ctx", "pilot_v1"), ("cubes10", "pilot_v1"), ("fp32", "pilot_v1"), ("noise", "noise_v1")):
+        for c in (1, 2, 10):
+            r = next((r for r in cfg if r["a"] == a and r["b"] == "base" and r["dataset"] == ds
+                      and r["experiment"] == "e1" and int(r["c"]) == c and ckpt_is_head(r)), None)
+            b = M.get("base", ds, "e1", "E1", c)
+            if r is None or not b:
+                V[f"cfg-{a}-c{c}"] = "--"
+                continue
+            m, lo, hi = (100 * num(r[k]) / (b[0] * VAR_PILOT) for k in ("mean_diff_m2", "ci_lo", "ci_hi"))
+            V[f"cfg-{a}-c{c}"] = f"${m:+.0f}\\%$ $[{lo:+.0f}, {hi:+.0f}]$"
+    # within-configuration contrasts, units 1e-5 (noise-free) or 1e-4 (noisy)
+    for who in ("bayes_train", "base", "ctx", "noise", "cubes10"):
+        for ds, e in (("pilot_v1", -5), ("noise_v1", -4), ("noise_e2big_v1", -4)):
+            for c in (2, 4):
+                for key, short in (("new-force query (B-D)", "BD"), ("familiar-force query (A-C)", "AC")):
+                    r = next((r for r in within if r["config"] == who and r["dataset"] == ds and r["experiment"] == "e2"
+                              and r["contrast"].endswith(key) and int(r["c"]) == c and ckpt_is_head(r)), None)
+                    V[f"e2-{ds}-{who}-{short}-c{c}"] = ci_cell(r, e)
+            for k in (1, 2, 4):
+                r = next((r for r in within if r["config"] == who and r["dataset"] == ds and r["experiment"] == "e3"
+                          and r["contrast"] == f"k={k} copies minus k=0" and ckpt_is_head(r)), None)
+                V[f"e3-{ds}-{who}-k{k}"] = ci_cell(r, e)
+    # transformer minus Bayes, % of Bayes MSE
+    for config in ("noise", "base"):
+        for ds, exp, cond, c, _ in VS_BAYES:
+            r = next((r for r in mvr if r["config"] == config and r["reference"] == "bayes_train" and r["dataset"] == ds
+                      and r["experiment"] == exp and r["condition"] == cond and int(r["c"]) == c and ckpt_is_head(r)),
+                     None)
+            b = M.ref(ds, exp, AGG_GROUP.get(cond, cond), c, "bayes_train")
+            key = f"vsb-{config}-{ds}-{cond}-c{c}"
+            if r is None or not b:
+                V[key] = "--"
+                continue
+            m, lo, hi = (100 * num(r[k]) / (b * VAR_PILOT) for k in ("mean_diff_m2", "ci_lo", "ci_hi"))
+            V[key] = f"${m:+.0f}\\%$ $[{lo:+.0f}, {hi:+.0f}]$"
+    # heavy cubes, median relative error (%)
+    for config in ("base", "noise", "ctx", "cubes10"):
+        for ds in ("pilot_v1", "noise_v1", "cubes10_v1"):
+            for c in (0, 2, 10):
+                r = M.get(config, ds, "e4", "E4 heavy OOD", c, metric="median_rel_err")
+                if r:
+                    V[f"e4-{ds}-{config}-c{c}-mre"] = pct(100 * r[0])
+    for ds in ("pilot_v1", "noise_v1"):
+        for c in (0, 2, 10):
+            r = M.ref(ds, "e4", "E4 heavy OOD", c, "bayes_train", metric="median_rel_err")
+            V[f"e4-{ds}-bayes-c{c}-mre"] = pct(100 * r) if r is not None else "--"
+    # validation loss on positions 1-10 at the selected checkpoint
+    for r in val:
+        if r["which"].startswith("lowest"):
+            V[f"val-{r['config']}"] = pm((num(r["mean"]), num(r["se"]), int(r["n_seeds"])))
+    return V
+
+
+def write_numbers(V: dict[str, str]) -> None:
+    body = ["\\providecommand{\\V}[1]{\\ifcsname v@#1\\endcsname\\csname v@#1\\endcsname\\else\\textbf{??#1}\\fi}"]
+    body += [f"\\expandafter\\def\\csname v@{k}\\endcsname{{{v}}}" for k, v in sorted(V.items())]
+    write_tex("numbers.tex", "\n".join(body) + "\n")
+    for k, v in sorted(V.items()):
+        print(f"  {k} = {v}")
+
+
+def tables(M: Metrics, paired: Path, val: list[dict]) -> None:
+    cfg, within, mvr = ((read(paired / f"{n}.csv") if (paired / f"{n}.csv").exists() else [])
+                        for n in ("config_vs_config", "within_config", "model_vs_reference"))
     write_tex("tab_v2_e1.tex", table_e1(M))
-    if (paired / "config_vs_config.csv").exists():
-        write_tex("tab_v2_configs.tex", table_configs(read(paired / "config_vs_config.csv")))
-    if (paired / "within_config.csv").exists():
-        write_tex("tab_v2_contrasts.tex", table_contrasts(read(paired / "within_config.csv")))
-    if (paired / "model_vs_reference.csv").exists():
-        write_tex("tab_v2_vs_bayes.tex", table_vs_bayes(read(paired / "model_vs_reference.csv"), M))
+    write_tex("tab_v2_configs.tex", table_configs(cfg))
+    write_tex("tab_v2_contrasts.tex", table_contrasts(within))
+    write_tex("tab_v2_vs_bayes.tex", table_vs_bayes(mvr, M))
+    write_numbers(numbers(M, cfg, within, mvr, val))
 
 
 # ------------------------------------------------------------------ main
@@ -440,7 +525,8 @@ def main(argv=None):
     fig_e1(M)
     within = read(RES / "paired" / "within_config.csv") if (RES / "paired" / "within_config.csv").exists() else []
     fig_noise_contrasts(within)
-    tables(M, RES / "paired")
+    val = read(RES / "agg" / "val_summary.csv") if (RES / "agg" / "val_summary.csv").exists() else []
+    tables(M, RES / "paired", val)
 
 
 if __name__ == "__main__":
