@@ -33,7 +33,7 @@ def main():
     ds = data / "datasets" / DATASET
     runs, results, logs = data / "runs" / f"v2_{a.steps}", data / "results" / f"v2_{a.steps}", data / "logs"
     refs = data / "results" / f"v2_refs_{DATASET}"
-    env = dict(os.environ, CS282A_DATA=str(data), CS282A_DEVICE=a.device,
+    env = dict(os.environ, CS282A_DATA=str(data), CS282A_DEVICE=a.device, OMP_NUM_THREADS="4",
                PYTHONPATH=os.pathsep.join([str(REPO / "src"), str(REPO / "scripts")]))
     env.pop("CS282A_BAYES_PREDICTOR", None)
     failed, done = [], 0

@@ -8,8 +8,9 @@ headline rule), predicts every test case on CPU and caches the predictions under
 test case, and compared on the same test cubes:
 
   config_vs_config.csv     configuration A minus B (for example ctx minus base), per experiment cell
-  within_config.csv        contrasts inside one configuration: E2 same-force minus distinct-force,
-                           E3N fresh (or new-duration) minus copy, E1 c minus c=0
+  within_config.csv        contrasts inside one configuration (and inside training-prior Bayes, config
+                           bayes_train): E2 same-force minus distinct-force, E3N fresh (or
+                           new-duration) minus copy, E3 k copies minus none
   model_vs_reference.csv   transformer minus a reference estimator (Bayes, physics fit)
 
 Columns: n (test cubes), mean_diff_m2 (mean over cubes of the seed-averaged difference in squared
@@ -245,23 +246,30 @@ def main(argv=None):
                              "checkpoint": a.ckpt, "n_seeds_a": len(errs[ka]), "n_seeds_b": len(errs[kb]), **r})
     write(a.out / "config_vs_config.csv", rows)
 
-    rows = []
-    for (config, ds_name, exp), e in sorted(errs.items()):
-        pairs, match_c = within_pairs(exp, {c.item.condition for c in cases[(ds_name, exp)]})
-        for r in contrast(e, pairs, match_c):
-            rows.append({"config": config, "dataset": ds_name, "experiment": exp, "checkpoint": a.ckpt,
-                         "n_seeds": len(e), **r})
-    write(a.out / "within_config.csv", rows)
-
-    rows = []
-    for (config, ds_name, exp), e in sorted(errs.items()):
+    refs = {}  # (reference, dataset, exp) -> {0: {case key: sq err}}
+    for ds_name, exp in sorted(cases):
         read = sorted({p.parent for p in results.glob(f"*__on_{ds_name}/DONE")} |
                       {d for d in [data / "results" / f"v2_refs_{ds_name}"] if d.exists()})
         for ref in REFERENCES:
             ref_err = reference_errors(ref, data / "datasets" / ds_name, cases[(ds_name, exp)], read, scratch)
-            if not ref_err:
+            if ref_err:
+                refs[(ref, ds_name, exp)] = {0: ref_err}
+
+    rows = []
+    sources = [(k, e) for k, e in errs.items()] + [(k, e) for k, e in refs.items() if k[0] == "bayes_train"]
+    for (config, ds_name, exp), e in sorted(sources):
+        pairs, match_c = within_pairs(exp, {c.item.condition for c in cases[(ds_name, exp)]})
+        for r in contrast(e, pairs, match_c):
+            rows.append({"config": config, "dataset": ds_name, "experiment": exp,
+                         "checkpoint": a.ckpt if config not in REFERENCES else "", "n_seeds": len(e), **r})
+    write(a.out / "within_config.csv", rows)
+
+    rows = []
+    for (config, ds_name, exp), e in sorted(errs.items()):
+        for ref in REFERENCES:
+            if (ref, ds_name, exp) not in refs:
                 continue
-            for r in compare(e, {0: ref_err}, matched_seeds=False):
+            for r in compare(e, refs[(ref, ds_name, exp)], matched_seeds=False):
                 rows.append({"config": config, "reference": ref, "dataset": ds_name, "experiment": exp,
                              "checkpoint": a.ckpt, "n_seeds": len(e), **r})
     write(a.out / "model_vs_reference.csv", rows)
