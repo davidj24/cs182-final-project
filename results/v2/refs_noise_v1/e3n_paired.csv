@@ -1,0 +1,54 @@
+# standardized MSE (smse_trainvar) denominator: training-set Var(d) = 2.333411e+00 m^2 (meta.json normalization d_obs std squared); same for every method
+# MSE is against the clean MuJoCo query displacement only; mse_m2 in m^2
+# not_determined / blocked predictions are counted in n_not_determined / n_blocked and excluded from error means, never imputed
+# displacement tertile edges (m): <= 6.726786e-01, <= 1.579990e+00, above
+# bayes: available; nmse_bayes_c0 = MSE / D with D = 1.749013e+00 m^2 (training-prior Bayes at c=0, same item set); gap_to_bayes_m2 = MSE_method - MSE_bayes on shared valid items
+# Redundancy at equal length: exact copies vs fresh measurements vs new durations.
+# dataset: /home/davidj24/cs182-data/datasets/noise_v1 (meta version = noise_v1; source git SHA = d0475b0665628169d35181d159015bb0f1980a67)
+# Var(d) read from meta.json key normalization.d_obs.std
+# model: none (references only)
+# npz sha256 verified against meta.json: e1.npz, e2.npz, e3.npz, e3n.npz, e4.npz
+# observation noise sigma_d = 0.047829442694972774 m (dataset meta)
+# reference cache: code_hash = 6833f802c799a05d (reference/*.py, physics.py, eval/predictors.py, docs/DECISIONS.md)
+# reference cache hits: 1 (supplied by: /home/davidj24/cs182-data/results/v2_refs_noise_v1); misses: 15
+comparison,group,c,method_a,method_b,n,n_pairs_total,mean_diff_sqerr_m2,se,ci_lo,ci_hi
+fresh minus copy,k=0,2,oracle,oracle,50,50,0.0,0.0,0.0,0.0
+fresh minus copy,k=0,2,analytic_true,analytic_true,50,50,0.0,0.0,0.0,0.0
+fresh minus copy,k=0,2,physics_fit,physics_fit,50,50,0.0,0.0,0.0,0.0
+fresh minus copy,k=0,2,bayes_train,bayes_train,50,50,0.0,0.0,0.0,0.0
+newdur minus copy,k=0,2,oracle,oracle,50,50,0.0,0.0,0.0,0.0
+newdur minus copy,k=0,2,analytic_true,analytic_true,50,50,0.0,0.0,0.0,0.0
+newdur minus copy,k=0,2,physics_fit,physics_fit,50,50,0.0,0.0,0.0,0.0
+newdur minus copy,k=0,2,bayes_train,bayes_train,50,50,0.0,0.0,0.0,0.0
+fresh minus copy,k=1,3,oracle,oracle,50,50,0.0,0.0,0.0,0.0
+fresh minus copy,k=1,3,analytic_true,analytic_true,50,50,0.0,0.0,0.0,0.0
+fresh minus copy,k=1,3,physics_fit,physics_fit,50,50,-0.001158255492507567,0.0005993420926491707,-0.00251407614601308,-0.00015461675078863555
+fresh minus copy,k=1,3,bayes_train,bayes_train,50,50,-0.00039065573931389727,0.0002072320877732535,-0.0007959574377331816,-2.6137715347071194e-05
+newdur minus copy,k=1,3,oracle,oracle,50,50,0.0,0.0,0.0,0.0
+newdur minus copy,k=1,3,analytic_true,analytic_true,50,50,0.0,0.0,0.0,0.0
+newdur minus copy,k=1,3,physics_fit,physics_fit,50,50,-0.001601543259172253,0.0005504908123076972,-0.002824908399824707,-0.0006864450947265071
+newdur minus copy,k=1,3,bayes_train,bayes_train,50,50,-0.0003314279913543999,0.00016316280966856687,-0.0006768030288845142,-4.214355396780246e-05
+fresh minus copy,k=2,4,oracle,oracle,50,50,0.0,0.0,0.0,0.0
+fresh minus copy,k=2,4,analytic_true,analytic_true,50,50,0.0,0.0,0.0,0.0
+fresh minus copy,k=2,4,physics_fit,physics_fit,50,50,-0.001769852823947367,0.0006825098038966141,-0.0032776157982241446,-0.0005760751436291746
+fresh minus copy,k=2,4,bayes_train,bayes_train,50,50,-0.0007223276890405505,0.0002513053819491593,-0.0012562660027250843,-0.00029064490443915405
+newdur minus copy,k=2,4,oracle,oracle,50,50,0.0,0.0,0.0,0.0
+newdur minus copy,k=2,4,analytic_true,analytic_true,50,50,0.0,0.0,0.0,0.0
+newdur minus copy,k=2,4,physics_fit,physics_fit,50,50,-0.002100566464543297,0.0006240071270310522,-0.0034382631757407375,-0.0010245716667094333
+newdur minus copy,k=2,4,bayes_train,bayes_train,50,50,-0.0007591582922993552,0.00021538881995654592,-0.0012030457774104791,-0.00037834697340353383
+fresh minus copy,k=4,6,oracle,oracle,50,50,0.0,0.0,0.0,0.0
+fresh minus copy,k=4,6,analytic_true,analytic_true,50,50,0.0,0.0,0.0,0.0
+fresh minus copy,k=4,6,physics_fit,physics_fit,50,50,-0.0021259035632241654,0.0006867461577964532,-0.0036178829934774815,-0.000933505673654833
+fresh minus copy,k=4,6,bayes_train,bayes_train,50,50,-0.000824377762395066,0.00028663905545278385,-0.0014329598094992078,-0.0002980756004224068
+newdur minus copy,k=4,6,oracle,oracle,50,50,0.0,0.0,0.0,0.0
+newdur minus copy,k=4,6,analytic_true,analytic_true,50,50,0.0,0.0,0.0,0.0
+newdur minus copy,k=4,6,physics_fit,physics_fit,50,50,-0.0021953408276702713,0.0006210053401181753,-0.0035712171868148967,-0.0011489137960105935
+newdur minus copy,k=4,6,bayes_train,bayes_train,50,50,-0.0008103573885840599,0.00023636857826950797,-0.0013036589444630983,-0.00038972301974917476
+fresh minus copy,k=8,10,oracle,oracle,50,50,0.0,0.0,0.0,0.0
+fresh minus copy,k=8,10,analytic_true,analytic_true,50,50,0.0,0.0,0.0,0.0
+fresh minus copy,k=8,10,physics_fit,physics_fit,50,50,-0.0025871646885427067,0.0006882008894498366,-0.004060462635509099,-0.001384157488435318
+fresh minus copy,k=8,10,bayes_train,bayes_train,50,50,-0.0010332625622963458,0.0002803217655682211,-0.0016173820604916506,-0.0005393060673362129
+newdur minus copy,k=8,10,oracle,oracle,50,50,0.0,0.0,0.0,0.0
+newdur minus copy,k=8,10,analytic_true,analytic_true,50,50,0.0,0.0,0.0,0.0
+newdur minus copy,k=8,10,physics_fit,physics_fit,50,50,-0.002506810556764606,0.0006324087334747472,-0.0038284578097558942,-0.0014060923272023798
+newdur minus copy,k=8,10,bayes_train,bayes_train,50,50,-0.0009343591372895129,0.0002570421753488617,-0.0014627494115638945,-0.00047785502847808297

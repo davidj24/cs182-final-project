@@ -22,15 +22,23 @@ Sources: Ed 8580860 (V2), Ed 8544232 (requirements).
 ## A. No 5090 needed (this laptop)
 | # | Task | Status |
 |---|---|---|
-| A1 | `best_ctx.pt` selection, noise in training, full-precision switch, tests | to do |
-| A2 | Expose the Bayes noise level; check it against brute-force integration | to do |
-| A3 | Noisy test sets, including fresh repeats vs exact copies at equal length | to do |
-| A4 | Bayes-only study under noise: does noise make E2 and redundancy informative? | to do |
-| A5 | 10x training-cube dataset; confirm test sets are unchanged | to do |
-| A6 | Seed aggregation tables/figures | to do |
-| A7 | 5090 run script (resumable, evaluates each run) and smoke test | to do |
-| A8 | Fallback 20k-step seeds on the GTX 1650 (about 86 min each, AC power only) | to do |
-| A9 | V2 report draft: methods for noise and selection; map each review comment to a change | reviews needed |
+| A1 | `best_ctx.pt` selection, noise in training, full-precision switch, tests | done |
+| A2 | Expose the Bayes noise level; check it against brute-force integration | done (4 cases against a dense grid) |
+| A3 | Noisy test sets, including fresh repeats vs exact copies at equal length | done: `noise_v1`, with `e3n` |
+| A4 | Bayes-only study under noise: does noise make E2 and redundancy informative? | done: see below |
+| A5 | 10x training-cube dataset; confirm test sets are unchanged | done: `cubes10_v1`; test sets differ only in ID numbers |
+| A6 | Seed aggregation tables/figures | done (tried on smoke runs) |
+| A7 | 5090 run script (resumable, evaluates each run) and smoke test | done: `run_v2.py`, `RUN_5090.md`; smoke-tested on the laptop, not yet on the 5090 |
+| A8 | Fallback 20k-step seeds on the GTX 1650 (about 86 min each, AC power only) | not run: laptop on battery |
+| A9 | V2 report draft: methods for noise and selection; map each review comment to a change | draft `main.tex` written; review comments still needed |
+
+### Findings so far (reference estimators only; no V2 transformer runs yet)
+- Noise raises Bayes error from about 3e-12 to 8e-5 (standardized, E1 with 10 pushes), so it is informative.
+- Fresh repeats and new durations beat exact copies for Bayes at every k >= 1.
+- **E2 under noise has little power with 50 cubes**, even for Bayes (new-force query: interval includes 0 at c=2).
+  Open decision: add a larger noisy E2 test set (for example 500 cubes). Evaluation only, no retraining.
+- `cubes10_v1` is a fresh draw of 10,000 training cubes, not a superset of the pilot's 1,000.
+- The V2 draft's main text is 11 pages; it has to be cut to 10 when results go in.
 
 ## B. RTX 5090 runs
 Times are **estimates** (the pilot's 150k steps took 34 min on an RTX 4090; run the benchmark first).

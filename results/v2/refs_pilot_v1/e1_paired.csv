@@ -1,0 +1,34 @@
+# standardized MSE (smse_trainvar) denominator: training-set Var(d) = 2.333411e+00 m^2 (meta.json normalization d_obs std squared); same for every method
+# MSE is against the clean MuJoCo query displacement only; mse_m2 in m^2
+# not_determined / blocked predictions are counted in n_not_determined / n_blocked and excluded from error means, never imputed
+# displacement tertile edges (m): <= 5.899733e-01, <= 1.308387e+00, above
+# bayes: available; nmse_bayes_c0 = MSE / D with D = 1.526472e+00 m^2 (training-prior Bayes at c=0, same item set); gap_to_bayes_m2 = MSE_method - MSE_bayes on shared valid items
+# experiment: E1, context = first c of one ordered 10-push list (paired)
+# dataset: /home/davidj24/cs182-data/datasets/pilot_v1 (meta version = pilot_v1; source git SHA = 9dc274d5638446aae803ee3257d0cc51e5ffd641)
+# Var(d) read from meta.json key normalization.d_obs.std
+# model: none (references only)
+# npz sha256 verified against meta.json: e1.npz, e2.npz, e3.npz, e4.npz
+# observation noise sigma_d = 0.0 m (dataset meta)
+# reference cache: code_hash = 6833f802c799a05d (reference/*.py, physics.py, eval/predictors.py, docs/DECISIONS.md)
+# reference cache hits: 0 (supplied by: none (all computed in this run)); misses: 4
+comparison,group,c,method_a,method_b,n,n_pairs_total,mean_diff_sqerr_m2,se,ci_lo,ci_hi
+c vs c=0,E1,1,oracle,oracle,100,100,0.0,0.0,0.0,0.0
+c vs c=0,E1,2,oracle,oracle,100,100,0.0,0.0,0.0,0.0
+c vs c=0,E1,4,oracle,oracle,100,100,0.0,0.0,0.0,0.0
+c vs c=0,E1,8,oracle,oracle,100,100,0.0,0.0,0.0,0.0
+c vs c=0,E1,10,oracle,oracle,100,100,0.0,0.0,0.0,0.0
+c vs c=0,E1,1,analytic_true,analytic_true,100,100,0.0,0.0,0.0,0.0
+c vs c=0,E1,2,analytic_true,analytic_true,100,100,0.0,0.0,0.0,0.0
+c vs c=0,E1,4,analytic_true,analytic_true,100,100,0.0,0.0,0.0,0.0
+c vs c=0,E1,8,analytic_true,analytic_true,100,100,0.0,0.0,0.0,0.0
+c vs c=0,E1,10,analytic_true,analytic_true,100,100,0.0,0.0,0.0,0.0
+c vs c=0,E1,1,physics_fit,physics_fit,0,100,nan,nan,nan,nan
+c vs c=0,E1,2,physics_fit,physics_fit,0,100,nan,nan,nan,nan
+c vs c=0,E1,4,physics_fit,physics_fit,0,100,nan,nan,nan,nan
+c vs c=0,E1,8,physics_fit,physics_fit,0,100,nan,nan,nan,nan
+c vs c=0,E1,10,physics_fit,physics_fit,0,100,nan,nan,nan,nan
+c vs c=0,E1,1,bayes_train,bayes_train,100,100,-1.5263896057726587,0.3750900057857419,-2.336413962353388,-0.9216108292148089
+c vs c=0,E1,2,bayes_train,bayes_train,100,100,-1.5264709994253765,0.3750932563808985,-2.336522045943854,-0.9216731844073006
+c vs c=0,E1,4,bayes_train,bayes_train,100,100,-1.526471711617591,0.375093249608958,-2.3365220664258515,-0.9216752218010489
+c vs c=0,E1,8,bayes_train,bayes_train,100,100,-1.526471711647841,0.375093249609335,-2.336522066435407,-0.9216752218777519
+c vs c=0,E1,10,bayes_train,bayes_train,100,100,-1.5264717116612567,0.3750932496109779,-2.3365220664488233,-0.9216752218912555

@@ -1,0 +1,30 @@
+# standardized MSE (smse_trainvar) denominator: training-set Var(d) = 2.333411e+00 m^2 (meta.json normalization d_obs std squared); same for every method
+# MSE is against the clean MuJoCo query displacement only; mse_m2 in m^2
+# not_determined / blocked predictions are counted in n_not_determined / n_blocked and excluded from error means, never imputed
+# displacement tertile edges (m): <= 5.580621e-01, <= 1.098949e+00, above
+# bayes: available; nmse_bayes_c0 = MSE / D with D = 1.585720e+00 m^2 (training-prior Bayes at c=0, same item set); gap_to_bayes_m2 = MSE_method - MSE_bayes on shared valid items
+# experiment: E2 cells A-D (A,B same-force history; C,D distinct-force; A,C familiar query; B,D new query)
+# dataset: /home/davidj24/cs182-data/datasets/noise_v1 (meta version = noise_v1; source git SHA = d0475b0665628169d35181d159015bb0f1980a67)
+# Var(d) read from meta.json key normalization.d_obs.std
+# model: none (references only)
+# npz sha256 verified against meta.json: e1.npz, e2.npz, e3.npz, e3n.npz, e4.npz
+# observation noise sigma_d = 0.047829442694972774 m (dataset meta)
+# reference cache: code_hash = 6833f802c799a05d (reference/*.py, physics.py, eval/predictors.py, docs/DECISIONS.md)
+# reference cache hits: 0 (supplied by: none (all computed in this run)); misses: 8
+comparison,group,c,method_a,method_b,n,n_pairs_total,mean_diff_sqerr_m2,se,ci_lo,ci_hi
+same-force minus distinct-force (familiar-force query),A vs C,2,oracle,oracle,50,50,0.0,0.0,0.0,0.0
+same-force minus distinct-force (familiar-force query),A vs C,4,oracle,oracle,50,50,0.0,0.0,0.0,0.0
+same-force minus distinct-force (new-force query),B vs D,2,oracle,oracle,50,50,0.0,0.0,0.0,0.0
+same-force minus distinct-force (new-force query),B vs D,4,oracle,oracle,50,50,0.0,0.0,0.0,0.0
+same-force minus distinct-force (familiar-force query),A vs C,2,analytic_true,analytic_true,50,50,0.0,0.0,0.0,0.0
+same-force minus distinct-force (familiar-force query),A vs C,4,analytic_true,analytic_true,50,50,0.0,0.0,0.0,0.0
+same-force minus distinct-force (new-force query),B vs D,2,analytic_true,analytic_true,50,50,0.0,0.0,0.0,0.0
+same-force minus distinct-force (new-force query),B vs D,4,analytic_true,analytic_true,50,50,0.0,0.0,0.0,0.0
+same-force minus distinct-force (familiar-force query),A vs C,2,physics_fit,physics_fit,50,50,-0.0029540256977832625,0.0021230129185367025,-0.007688224238791376,0.00020011779492866308
+same-force minus distinct-force (familiar-force query),A vs C,4,physics_fit,physics_fit,50,50,-0.0029545942432136953,0.0010814178607168807,-0.005418495750586937,-0.001150775288686625
+same-force minus distinct-force (new-force query),B vs D,2,physics_fit,physics_fit,0,50,nan,nan,nan,nan
+same-force minus distinct-force (new-force query),B vs D,4,physics_fit,physics_fit,0,50,nan,nan,nan,nan
+same-force minus distinct-force (familiar-force query),A vs C,2,bayes_train,bayes_train,50,50,0.0010219567120606622,0.0009377723728927563,-0.0006757727344690799,0.0028737155358781416
+same-force minus distinct-force (familiar-force query),A vs C,4,bayes_train,bayes_train,50,50,0.0003673949855717471,0.00021080385313888223,-2.7834290392683046e-05,0.0007887431332170328
+same-force minus distinct-force (new-force query),B vs D,2,bayes_train,bayes_train,50,50,0.0013528305623292036,0.001742312886019754,-0.0017062739547814181,0.005049882864086378
+same-force minus distinct-force (new-force query),B vs D,4,bayes_train,bayes_train,50,50,0.0008115280116022716,0.00044740503143289405,9.348401427625355e-05,0.0017892778855503192

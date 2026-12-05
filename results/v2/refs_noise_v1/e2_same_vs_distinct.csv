@@ -1,0 +1,50 @@
+# standardized MSE (smse_trainvar) denominator: training-set Var(d) = 2.333411e+00 m^2 (meta.json normalization d_obs std squared); same for every method
+# MSE is against the clean MuJoCo query displacement only; mse_m2 in m^2
+# not_determined / blocked predictions are counted in n_not_determined / n_blocked and excluded from error means, never imputed
+# displacement tertile edges (m): <= 5.580621e-01, <= 1.098949e+00, above
+# bayes: available; nmse_bayes_c0 = MSE / D with D = 1.585720e+00 m^2 (training-prior Bayes at c=0, same item set); gap_to_bayes_m2 = MSE_method - MSE_bayes on shared valid items
+# experiment: E2 cells A-D (A,B same-force history; C,D distinct-force; A,C familiar query; B,D new query)
+# dataset: /home/davidj24/cs182-data/datasets/noise_v1 (meta version = noise_v1; source git SHA = d0475b0665628169d35181d159015bb0f1980a67)
+# Var(d) read from meta.json key normalization.d_obs.std
+# model: none (references only)
+# npz sha256 verified against meta.json: e1.npz, e2.npz, e3.npz, e3n.npz, e4.npz
+# observation noise sigma_d = 0.047829442694972774 m (dataset meta)
+# reference cache: code_hash = 6833f802c799a05d (reference/*.py, physics.py, eval/predictors.py, docs/DECISIONS.md)
+# reference cache hits: 0 (supplied by: none (all computed in this run)); misses: 8
+panel,style,method,x,value,se,n_ok,n
+familiar-force query,same-force,oracle,1,0.0,0.0,50,50
+familiar-force query,same-force,analytic_true,1,6.552326657375405e-14,7.027068725454017e-15,50,50
+familiar-force query,same-force,physics_fit,1,0.001180275463358725,0.00026228316063227623,50,50
+familiar-force query,same-force,bayes_train,1,0.0009844685424556029,0.0002345507027375303,50,50
+familiar-force query,same-force,oracle,2,0.0,0.0,50,50
+familiar-force query,same-force,analytic_true,2,6.552326657375405e-14,7.027068725454017e-15,50,50
+familiar-force query,same-force,physics_fit,2,0.0011571258273642229,0.00040239252344187167,50,50
+familiar-force query,same-force,bayes_train,2,0.0011093209055656264,0.0003862932908047509,50,50
+familiar-force query,same-force,oracle,4,0.0,0.0,50,50
+familiar-force query,same-force,analytic_true,4,6.552326657375405e-14,7.027068725454017e-15,50,50
+familiar-force query,same-force,physics_fit,4,0.0003814049826558772,7.599690372364859e-05,50,50
+familiar-force query,same-force,bayes_train,4,0.00038135934513794335,7.647535277592547e-05,50,50
+new-force query,same-force,oracle,2,0.0,0.0,50,50
+new-force query,same-force,analytic_true,2,6.552326657375405e-14,7.027068725454017e-15,50,50
+new-force query,same-force,physics_fit,2,nan,nan,0,50
+new-force query,same-force,bayes_train,2,0.001434229545963074,0.0006444116244657154,50,50
+new-force query,same-force,oracle,4,0.0,0.0,50,50
+new-force query,same-force,analytic_true,4,6.552326657375405e-14,7.027068725454017e-15,50,50
+new-force query,same-force,physics_fit,4,nan,nan,0,50
+new-force query,same-force,bayes_train,4,0.0005133456921996696,0.00018755139188974637,50,50
+familiar-force query,distinct-force,oracle,2,0.0,0.0,50,50
+familiar-force query,distinct-force,analytic_true,2,6.552326657375405e-14,7.027068725454017e-15,50,50
+familiar-force query,distinct-force,physics_fit,2,0.002423094494419749,0.0009239468873931477,50,50
+familiar-force query,distinct-force,bayes_train,2,0.0006713541074004169,0.00021825313290642028,50,50
+familiar-force query,distinct-force,oracle,4,0.0,0.0,50,50
+familiar-force query,distinct-force,analytic_true,4,6.552326657375405e-14,7.027068725454017e-15,50,50
+familiar-force query,distinct-force,physics_fit,4,0.0016476173038885702,0.0004615556503380779,50,50
+familiar-force query,distinct-force,bayes_train,4,0.00022390961796861855,4.315419155901969e-05,50,50
+new-force query,distinct-force,oracle,2,0.0,0.0,50,50
+new-force query,distinct-force,analytic_true,2,6.552326657375405e-14,7.027068725454017e-15,50,50
+new-force query,distinct-force,physics_fit,2,0.005596180019507508,0.0038810328650975344,37,50
+new-force query,distinct-force,bayes_train,2,0.0008544644122240318,0.00033208524052482643,50,50
+new-force query,distinct-force,oracle,4,0.0,0.0,50,50
+new-force query,distinct-force,analytic_true,4,6.552326657375405e-14,7.027068725454017e-15,50,50
+new-force query,distinct-force,physics_fit,4,0.00026993489129499337,5.545052438356592e-05,50,50
+new-force query,distinct-force,bayes_train,4,0.00016555960628399864,3.1504715026016906e-05,50,50

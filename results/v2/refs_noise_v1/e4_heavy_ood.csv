@@ -1,0 +1,40 @@
+# standardized MSE (smse_trainvar) denominator: training-set Var(d) = 2.333411e+00 m^2 (meta.json normalization d_obs std squared); same for every method
+# MSE is against the clean MuJoCo query displacement only; mse_m2 in m^2
+# not_determined / blocked predictions are counted in n_not_determined / n_blocked and excluded from error means, never imputed
+# displacement tertile edges (m): <= 5.899733e-01, <= 1.308387e+00, above
+# bayes: available; nmse_bayes_c0 = MSE / D with D = 1.526472e+00 m^2 (training-prior Bayes at c=0, same item set); gap_to_bayes_m2 = MSE_method - MSE_bayes on shared valid items
+# experiment: E4 preliminary heavy-OOD behavior (heavy cubes, no retraining; 50 cubes, one seed)
+# tertile edges come from the in-distribution item targets and are applied to both sets
+# NMSE denominator D is the in-distribution Bayes c=0 MSE, shared with the OOD set
+# dataset: /home/davidj24/cs182-data/datasets/noise_v1 (meta version = noise_v1; source git SHA = d0475b0665628169d35181d159015bb0f1980a67)
+# Var(d) read from meta.json key normalization.d_obs.std
+# model: none (references only)
+# npz sha256 verified against meta.json: e1.npz, e2.npz, e3.npz, e3n.npz, e4.npz
+# observation noise sigma_d = 0.047829442694972774 m (dataset meta)
+# reference cache: code_hash = 6833f802c799a05d (reference/*.py, physics.py, eval/predictors.py, docs/DECISIONS.md)
+# reference cache hits: 2 (supplied by: /home/davidj24/cs182-data/results/v2_refs_noise_v1); misses: 21
+panel,style,method,x,value,se,n_ok,n
+main,in-distribution,oracle,0,0.0,0.0,100,100
+main,in-distribution,analytic_true,0,7.172940832104486e-14,5.10284778471416e-15,100,100
+main,in-distribution,physics_fit,0,nan,nan,0,100
+main,in-distribution,bayes_train,0,0.6541802800049439,0.16074887283100667,100,100
+main,in-distribution,oracle,2,0.0,0.0,100,100
+main,in-distribution,analytic_true,2,7.172940832104486e-14,5.10284778471416e-15,100,100
+main,in-distribution,physics_fit,2,0.0012312408024599498,0.00029281622269371476,56,100
+main,in-distribution,bayes_train,2,0.0005984914558640587,0.00014316553501421422,100,100
+main,in-distribution,oracle,10,0.0,0.0,100,100
+main,in-distribution,analytic_true,10,7.172940832104486e-14,5.10284778471416e-15,100,100
+main,in-distribution,physics_fit,10,0.0002702914748300835,5.8540580367333956e-05,100,100
+main,in-distribution,bayes_train,10,8.007390845689161e-05,1.2628484989196625e-05,100,100
+main,heavy OOD,oracle,0,0.0,0.0,50,50
+main,heavy OOD,analytic_true,0,7.200816561330184e-14,7.329344010791636e-15,50,50
+main,heavy OOD,physics_fit,0,nan,nan,0,50
+main,heavy OOD,bayes_train,0,0.9021000501321206,0.13292053782195737,50,50
+main,heavy OOD,oracle,2,0.0,0.0,50,50
+main,heavy OOD,analytic_true,2,7.200816561330184e-14,7.329344010791636e-15,50,50
+main,heavy OOD,physics_fit,2,0.002213654331911544,0.0009767895865634454,26,50
+main,heavy OOD,bayes_train,2,0.0021452113530811175,0.0005806389300837325,50,50
+main,heavy OOD,oracle,10,0.0,0.0,50,50
+main,heavy OOD,analytic_true,10,7.200816561330184e-14,7.329344010791636e-15,50,50
+main,heavy OOD,physics_fit,10,0.0002330330418262697,5.4304902807907636e-05,50,50
+main,heavy OOD,bayes_train,10,0.0007453470724862434,0.00022977084695790728,50,50

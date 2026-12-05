@@ -1,0 +1,46 @@
+# standardized MSE (smse_trainvar) denominator: training-set Var(d) = 2.333411e+00 m^2 (meta.json normalization d_obs std squared); same for every method
+# MSE is against the clean MuJoCo query displacement only; mse_m2 in m^2
+# not_determined / blocked predictions are counted in n_not_determined / n_blocked and excluded from error means, never imputed
+# displacement tertile edges (m): <= 6.726786e-01, <= 1.579990e+00, above
+# bayes: available; nmse_bayes_c0 = MSE / D with D = 1.749013e+00 m^2 (training-prior Bayes at c=0, same item set); gap_to_bayes_m2 = MSE_method - MSE_bayes on shared valid items
+# Exact-copy redundancy, observation noise sigma_d = 0.0478 m.
+# dataset: /home/davidj24/cs182-data/datasets/noise_v1 (meta version = noise_v1; source git SHA = d0475b0665628169d35181d159015bb0f1980a67)
+# Var(d) read from meta.json key normalization.d_obs.std
+# model: none (references only)
+# npz sha256 verified against meta.json: e1.npz, e2.npz, e3.npz, e3n.npz, e4.npz
+# observation noise sigma_d = 0.047829442694972774 m (dataset meta)
+# reference cache: code_hash = 6833f802c799a05d (reference/*.py, physics.py, eval/predictors.py, docs/DECISIONS.md)
+# reference cache hits: 0 (supplied by: none (all computed in this run)); misses: 12
+panel,style,method,x,value,se,n_ok,n
+prediction change,all,oracle,0,0.0,0.0,50,50
+prediction change,all,oracle,1,0.0,0.0,50,50
+prediction change,all,oracle,2,0.0,0.0,50,50
+prediction change,all,oracle,4,0.0,0.0,50,50
+prediction change,all,analytic_true,0,0.0,0.0,50,50
+prediction change,all,analytic_true,1,0.0,0.0,50,50
+prediction change,all,analytic_true,2,0.0,0.0,50,50
+prediction change,all,analytic_true,4,0.0,0.0,50,50
+prediction change,all,physics_fit,0,0.0,0.0,50,50
+prediction change,all,physics_fit,1,0.0,0.0,50,50
+prediction change,all,physics_fit,2,0.0,0.0,50,50
+prediction change,all,physics_fit,4,0.0,0.0,50,50
+prediction change,all,bayes_train,0,0.0,0.0,50,50
+prediction change,all,bayes_train,1,0.0,0.0,50,50
+prediction change,all,bayes_train,2,0.0,0.0,50,50
+prediction change,all,bayes_train,4,0.0,0.0,50,50
+error,all,oracle,0,0.0,0.0,50,50
+error,all,analytic_true,0,7.421070222112501e-14,6.937127575406322e-15,50,50
+error,all,physics_fit,0,0.001337465366345336,0.0003170925695357359,50,50
+error,all,bayes_train,0,0.0005555712473203856,0.00012431725407239974,50,50
+error,all,oracle,1,0.0,0.0,50,50
+error,all,analytic_true,1,7.421070222112501e-14,6.937127575406322e-15,50,50
+error,all,physics_fit,1,0.001337465366345336,0.0003170925695357359,50,50
+error,all,bayes_train,1,0.0005555712473203856,0.00012431725407239974,50,50
+error,all,oracle,2,0.0,0.0,50,50
+error,all,analytic_true,2,7.421070222112501e-14,6.937127575406322e-15,50,50
+error,all,physics_fit,2,0.001337465366345336,0.0003170925695357359,50,50
+error,all,bayes_train,2,0.0005555712473203856,0.00012431725407239974,50,50
+error,all,oracle,4,0.0,0.0,50,50
+error,all,analytic_true,4,7.421070222112501e-14,6.937127575406322e-15,50,50
+error,all,physics_fit,4,0.001337465366345336,0.0003170925695357359,50,50
+error,all,bayes_train,4,0.0005555712473203856,0.00012431725407239974,50,50
