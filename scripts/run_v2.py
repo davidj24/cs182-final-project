@@ -83,6 +83,8 @@ def main():
     if not a.data:
         sys.exit("--data or CS282A_DATA is required")
     data = Path(a.data).expanduser().resolve()
+    if a.steps >= 20_000 and not a.dry_run and not torch.cuda.is_available():
+        sys.exit("no CUDA GPU visible to PyTorch; refusing to start long runs on the CPU (check nvidia-smi)")
     plan = list(jobs(a.priority, a.only, a.seeds))
     needed = {d for _, _, c in plan for d in (c[1], *c[4])}
     missing = sorted(d for d in needed if not (data / "datasets" / d / "meta.json").exists())
