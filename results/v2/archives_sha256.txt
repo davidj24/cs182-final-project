@@ -1,0 +1,2 @@
+cca53a44941f7d6cfabedc21fe4eb1342a3ce0b895c5663f980f313f1b0f9e06  cs182_v2_checkpoints.tar.gz
+addfb1fc1287278c003d10f064d3b23e4cf0e136b60d3a2ba320247f21801664  cs182_v2_results.tar.gz

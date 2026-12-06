@@ -29,10 +29,11 @@ Reads `results/v2/agg/`, `results/v2/paired/` and `results/v2/curves.csv`; write
 
 ## 2. Evaluation from the released checkpoints (CPU is enough; about 30 minutes)
 
-Download the checkpoint archive and check it (the SHA-256 of the archive and of each checkpoint are in
-`results/v2/checkpoints_sha256.txt`):
+Download the checkpoint archive and check it. The SHA-256 of the archive is in `results/v2/archives_sha256.txt`
+and that of each file inside it in `results/v2/checkpoints_sha256.txt`:
 
 ```bash
+sha256sum -c --ignore-missing results/v2/archives_sha256.txt   # run where you downloaded the archive
 export CS282A_DATA=$HOME/cs182-data
 mkdir -p $CS282A_DATA
 tar -xzf cs182_v2_checkpoints.tar.gz -C $CS282A_DATA          # creates runs/v2_150000/<config>_s<seed>/
