@@ -1,0 +1,11 @@
+config,which,n_seeds,mean,se
+base,"final val loss, positions 1-10",3,3.4434495928897594e-05,1.3686133171448304e-06
+base,"lowest val loss, positions 1-10",3,3.199428916418243e-05,1.3861208695106685e-06
+ctx,"final val loss, positions 1-10",3,1.800732640356109e-05,1.1821947936964406e-06
+ctx,"lowest val loss, positions 1-10",3,1.7971033263758794e-05,1.184446075738322e-06
+cubes10,"final val loss, positions 1-10",3,2.4041913164861617e-05,1.0759990341569655e-07
+cubes10,"lowest val loss, positions 1-10",3,2.397841214192659e-05,1.1229346185198932e-07
+fp32,"final val loss, positions 1-10",1,3.351880341337946e-05,nan
+fp32,"lowest val loss, positions 1-10",1,2.9759302272636098e-05,nan
+noise,"final val loss, positions 1-10",3,0.0006378687297516073,2.519985388421435e-06
+noise,"lowest val loss, positions 1-10",3,0.0006333128304658179,1.2399003329602801e-06
