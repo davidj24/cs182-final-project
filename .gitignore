@@ -63,3 +63,5 @@ hw9_hardware_check/hardware-offload/
 hw9_hardware_check/hardware-results-logs/
 hw9_hardware_check/hardware-results.jsonl
 hw9_hardware_check/hardware-results.csv
+# release archives (downloaded into the repo root per report/v2/README.md)
+*.tar.gz
