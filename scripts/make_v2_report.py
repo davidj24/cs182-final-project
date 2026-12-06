@@ -325,13 +325,18 @@ def table_e1(M: Metrics) -> str:
     return "\n".join(lines) + "\n"
 
 
+def base_dataset(r: dict) -> str:
+    """Dataset of B in a config_vs_config row; paired_v2 writes "A_ds|B_ds" when they differ (cubes10)."""
+    return r["dataset"].split("|")[-1]
+
+
 def table_configs(cfg: list[dict]) -> str:
     """Each configuration minus base on E1 (same test cases): bootstrap over cubes and seed-matched SE."""
     order = (("ctx", "pilot_v1", -5), ("cubes10", "pilot_v1", -5), ("fp32", "pilot_v1", -5), ("noise", "noise_v1", -4))
     lines = ["\\begin{tabular}{llcc}", "\\toprule",
              "Comparison (units) & $c$ & over cubes: mean [95\\% CI] & over seeds: mean $\\pm$ SE \\\\", "\\midrule"]
     for a, ds, e in order:
-        rows = [r for r in cfg if r["a"] == a and r["b"] == "base" and r["dataset"] == ds and r["experiment"] == "e1"
+        rows = [r for r in cfg if r["a"] == a and r["b"] == "base" and base_dataset(r) == ds and r["experiment"] == "e1"
                 and ckpt_is_head(r)]
         added = False
         for c in (1, 2, 10):
@@ -437,7 +442,7 @@ def numbers(M: Metrics, cfg: list[dict], within: list[dict], mvr: list[dict], va
     # configuration minus base on E1, as % of base's MSE on the same cases (bootstrap over cubes)
     for a, ds in (("ctx", "pilot_v1"), ("cubes10", "pilot_v1"), ("fp32", "pilot_v1"), ("noise", "noise_v1")):
         for c in (1, 2, 10):
-            r = next((r for r in cfg if r["a"] == a and r["b"] == "base" and r["dataset"] == ds
+            r = next((r for r in cfg if r["a"] == a and r["b"] == "base" and base_dataset(r) == ds
                       and r["experiment"] == "e1" and int(r["c"]) == c and ckpt_is_head(r)), None)
             b = M.get("base", ds, "e1", "E1", c)
             if r is None or not b:

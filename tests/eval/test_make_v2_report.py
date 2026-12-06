@@ -76,3 +76,12 @@ def test_sci_rounds_before_choosing_the_exponent():
     assert sci(9.97e-4) == "$1\\times10^{-3}$"
     assert sci(2.2e-5) == "$2.2\\times10^{-5}$"
     assert sci(0.664) == "0.664"
+
+
+def test_table_configs_finds_cubes10_rows_labelled_with_both_datasets():
+    from scripts.make_v2_report import table_configs
+    s = 1e-5 * VAR_PILOT
+    cfg = [{"a": "cubes10", "b": "base", "dataset": "cubes10_v1|pilot_v1", "experiment": "e1", "c": "2",
+            "checkpoint": "best_ctx.pt", "mean_diff_m2": -s, "ci_lo": -2 * s, "ci_hi": -0.5 * s,
+            "n_seed_pairs": "3", "seed_mean": -s, "seed_se": 0.1 * s}]
+    assert "cubes10 $-$ base ($10^{-5}$) & 2 & $-1.00$" in table_configs(cfg)
