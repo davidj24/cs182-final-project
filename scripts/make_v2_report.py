@@ -28,6 +28,7 @@ CONFIG_LABEL = {"base": "base", "ctx": "ctx (loss on positions 1--10)", "noise":
                 "cubes10": "cubes10 (10$\\times$ cubes)", "fp32": "fp32 (one seed)"}
 COLORS = {"base": "#1f77b4", "ctx": "#ff7f0e", "noise": "#2ca02c", "cubes10": "#9467bd", "fp32": "#8c564b",
           "bayes_train": "#000000", "physics_fit": "#7f7f7f"}
+WHO = {"bayes_train": "Bayes", "noise": "noise model", "base": "base model"}  # legend names
 TRAIN_WINDOW = 500  # steps per averaged training-loss point in curves.csv
 VAR_PILOT = 2.333411382648144  # pilot_v1 training Var(d), m^2: the one denominator for every configuration
 
@@ -234,7 +235,7 @@ def fig_noise_contrasts(within: list[dict]) -> None:
                     continue
                 m, lo, hi = (num(r[k]) / VAR_PILOT for k in ("mean_diff_m2", "ci_lo", "ci_hi"))
                 ax.errorbar([x + 0.25 * j], [m], yerr=[[m - lo], [hi - m]], fmt="o", ms=3, capsize=2,
-                            color=COLORS.get(who, "k"), label=who if x == 0 else None)
+                            color=COLORS.get(who, "k"), label=WHO.get(who, who) if x == 0 else None)
             ticks.append((x + 0.25, f"{label}\n$c={c}$"))
             x += 1
     ax.axhline(0, color="k", lw=0.5)
@@ -255,7 +256,7 @@ def fig_noise_contrasts(within: list[dict]) -> None:
             lo = [num(r["ci_lo"]) / VAR_PILOT for r in rs]
             hi = [num(r["ci_hi"]) / VAR_PILOT for r in rs]
             ax.errorbar(ks, m, yerr=[[a - b for a, b in zip(m, lo)], [b - a for a, b in zip(m, hi)]], ls=ls, marker=mk,
-                        ms=3, lw=0.9, capsize=2, color=COLORS.get(who, "k"), label=f"{who}: {kind}")
+                        ms=3, lw=0.9, capsize=2, color=COLORS.get(who, "k"), label=f"{WHO.get(who, who)}: {kind}")
     ax.axhline(0, color="k", lw=0.5)
     ax.set_xlabel("extra observations $k$")
     ax.set_ylabel("minus exact copies\n(standardized squared error)")

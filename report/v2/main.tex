@@ -24,7 +24,7 @@ CS 182/282A Final Project, Report V2 (draft for peer review)\\
 \maketitle
 
 \begin{abstract}
-We ask whether a transformer that predicts how far a pushed block slides uses the \emph{information} in its push history about the hidden mass $m$ and friction $\mu$, or merely benefits from a longer context. We train a 9.5M-parameter causal transformer from scratch on an idealized 1D Coulomb-friction simulator, in five configurations with three seeds each, and compare it with a Bayes estimator that knows the physics and the training prior. Without noise, one context push lowers median relative error from \V{e1-nf-base-c0-mre}\% to \V{e1-nf-base-c1-mre}\%, but from then on every configuration stays orders of magnitude above Bayes (sMSE \V{e1-nf-base-c10} against \V{e1-nf-bayes-c10} at ten pushes); training only on contextual positions lowers this error but does not close the gap. With measurement noise, a transformer trained with noise is close to Bayes (excess \V{vsb-noise-noise_v1-E1-c10} at ten pushes). Its gains from pushes at distinct forces and from fresh rather than copied measurements match the gains the information allows, so under noise its accuracy follows the information in the context rather than its length. Its error level stays above Bayes', significantly so with many fresh measurements (\V{vsb-noise-noise_v1-E3N/fresh/k=8-c10}).
+We ask whether a transformer that predicts how far a pushed block slides uses the \emph{information} in its push history about the hidden mass $m$ and friction $\mu$, or merely benefits from a longer context. We train a 9.5M-parameter causal transformer from scratch on an idealized 1D Coulomb-friction simulator, in five configurations (three seeds each; one for fp32), and compare it with a Bayes estimator that knows the physics and the training prior. Without noise, one context push lowers median relative error from \V{e1-nf-base-c0-mre}\% to \V{e1-nf-base-c1-mre}\%, but from then on every configuration stays orders of magnitude above Bayes (sMSE \V{e1-nf-base-c10} against \V{e1-nf-bayes-c10} at ten pushes); training only on contextual positions or on ten times more cubes lowers this error but does not close the gap. With measurement noise, a transformer trained with noise is close to Bayes (excess \V{vsb-noise-noise_v1-E1-c10} at ten pushes). Its gains from pushes at distinct forces and from fresh rather than copied measurements match the gains the information allows, so under noise its accuracy follows the information in the context rather than its length. Its error level stays above Bayes', significantly so with many fresh measurements (\V{vsb-noise-noise_v1-E3N/fresh/k=8-c10}).
 \end{abstract}
 
 \section{Introduction}
@@ -88,7 +88,7 @@ A training row is 11 distinct pushes from one cube in random order (22 tokens). 
 \begin{equation}
 \mathcal L(\theta)=\frac{1}{11N}\sum_{n=1}^{N}\sum_{j=1}^{11}\big(\hat y_{nj}-y_{nj}\big)^2 .
 \end{equation}
-Position $j$ has $j-1$ context pushes, so one model is trained for every context length from 0 to 10. We use AdamW~\cite{loshchilov2017} for 150,000 steps with linear warm-up and cosine decay, and keep the checkpoint with the lowest validation loss. Table~\ref{tab:hp} (Appendix~\ref{app:hp}) lists every hyperparameter with how it was chosen. No hyperparameter was tuned by search. In particular, we kept Garg et al.'s learning rate $10^{-4}$ but not their optimizer (Adam), batch size (64), step count (500k) or curriculum.
+Position $j$ has $j-1$ context pushes, so one model is trained for every context length from 0 to 10. We use AdamW~\cite{loshchilov2017} for 150,000 steps with linear warm-up and cosine decay, and evaluate the checkpoint chosen by the rule in Section~\ref{sec:exps}. Table~\ref{tab:hp} (Appendix~\ref{app:hp}) lists every hyperparameter with how it was chosen. No hyperparameter was tuned by search. In particular, we kept Garg et al.'s learning rate $10^{-4}$ but not their optimizer (Adam), batch size (64), step count (500k) or curriculum.
 
 \subsection{Reference estimators}\label{sec:refs}
 \textbf{Bayes (training prior)} is the main reference. Its parameter is $\theta=(m,\mu)$ with the training prior $p(\theta)$. Let context observations be grouped by identical action $a_g$, with mean outcome $\bar d_g$ over $n_g$ distinct measurements (exact copies are removed first), and let $f(\theta,a)$ be Eq.~\eqref{eq:law}, clipped at zero. It predicts the posterior mean
@@ -262,7 +262,7 @@ On 50 cubes with $m\in[1.5,2.0]$ kg, context still helps: base's median relative
 No value was selected by a hyperparameter search. ``Pilot choice'' means it was fixed in the pilot specification before training, without a supporting experiment; those are the weakest choices and candidates for ablation.
 \begin{table}[ht]
 \centering\small
-\caption{All model, training and data settings of the pilot run.}
+\caption{All model, training and data settings of the pilot run, which V2's base configuration keeps.}
 \label{tab:hp}
 \begin{tabular}{>{\raggedright}p{3.2cm}>{\raggedright}p{3.0cm}p{6.4cm}}
 \toprule
@@ -281,12 +281,12 @@ Gradient clipping & global norm 1.0 & Pilot choice, for stability.\\
 Warm-up & 2,000 steps & 5\% of steps, capped at 2,000; pilot choice.\\
 Schedule & cosine to 0 & Pilot choice.\\
 Training steps & 150,000 & Set from a throughput benchmark to fit a 30--45 minute budget. This exceeds a 100k limit in our earlier internal protocol.\\
-Precision & float32; TF32 matmul allowed & Speed; untested as a cause of the plateau.\\
-Validation / selection & every 1,000 steps; lowest loss & Pilot choice; Section~4.1 shows its weakness.\\
+Precision & float32; TF32 matmul allowed & Speed; V2's fp32 configuration finds no detectable effect (Table~\ref{tab:configs}).\\
+Validation / selection & every 1,000 steps; lowest loss & Pilot choice. V2 selects on positions 1--10 instead (Section~\ref{sec:exps}).\\
 $m$, $\mu$ prior & log-uniform [0.5,1.5]; uniform [0.3,0.6] & Chosen so all in-range pushes move the cube; Section~\ref{sec:onepush} shows the cost.\\
 $F$, $k$ ranges & [13,26] N; 100--200 ms & Pilot choice; $\min F$ exceeds the largest friction force.\\
-Training data & 1,000 cubes $\times$ 32 pushes & Pilot budget (proposal planned about 10,000 cubes).\\
-Seed & 0 & Single pilot run.\\
+Training data & 1,000 cubes $\times$ 32 pushes & Pilot budget (proposal planned about 10,000 cubes; V2's cubes10 uses 10,000).\\
+Seed & 0 & Single pilot run; V2 uses seeds 0, 1, 2.\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -311,7 +311,7 @@ With $u=\log m$, the prior is uniform on a box in $(u,\mu)$. After two distinct 
 Before V2, two one-seed runs of 20,000 steps on one GTX 1650 compared the loss over positions 0--10 (A) with positions 1--10 (B), with the comparison written down before training (\texttt{ABLATION\_PLAN.md}). B had lower E1 sMSE at every $c\ge1$, by 18--52\% for $c\ge2$, with paired intervals excluding zero only at $c=2$ and 4. The ctx configuration repeats this comparison at full length with three seeds (Table~\ref{tab:configs}). Results and logs are in \texttt{results/ablation/}.
 
 \section{Reproducing the figures and tables}\label{app:repro}
-\texttt{report/v2/README.md} gives the commands at three levels: (i) figures, tables and every quoted number from the committed CSVs (\texttt{scripts/make\_v2\_report.py}, CPU, under a minute); (ii) the CSVs from the released checkpoints (\texttt{scripts/run\_v2.py}, \texttt{scripts/eval\_e2big\_v2.py}, \texttt{scripts/aggregate\_seeds.py}, \texttt{scripts/paired\_v2.py}); (iii) full retraining. Every number in Section~5 is written by \texttt{make\_v2\_report.py} into \texttt{report/v2/tables/numbers.tex}; none is typed by hand. Checkpoint SHA-256 values are in \texttt{results/v2/checkpoints\_sha256.txt}.
+\texttt{report/v2/README.md} gives the commands at three levels: (i) figures, tables and every quoted number from the committed CSVs (\texttt{scripts/make\_v2\_report.py}, CPU, under a minute); (ii) the CSVs from the released checkpoints (\texttt{scripts/run\_v2.py}, \texttt{scripts/eval\_e2big\_v2.py}, \texttt{scripts/aggregate\_seeds.py}, \texttt{scripts/paired\_v2.py}); (iii) full retraining. Every V2 result quoted in the abstract, Results and Discussion is written by \texttt{make\_v2\_report.py} into \texttt{report/v2/tables/numbers.tex}; none is typed by hand. Checkpoint SHA-256 values are in \texttt{results/v2/checkpoints\_sha256.txt}.
 
 Dataset hashes (first 16 hex digits): pilot\_v1 \texttt{f722c512bae19c38}; noise\_v1 \texttt{f2183d8e42e91eb9}; cubes10\_v1 \texttt{caeef8fc2d923b44}; noise\_e2big\_v1 \texttt{cac82353139c06b3} (\texttt{scripts/make\_e2\_large.py}: 500 cubes from a separate random stream, cube IDs disjoint from and $(m,\mu)$ distinct from all training and validation cubes, evaluation only). Reference-estimator tables recomputed on the V2 machine match the committed ones exactly.
 
