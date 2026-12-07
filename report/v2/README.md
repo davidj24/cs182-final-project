@@ -29,11 +29,12 @@ Reads `results/v2/agg/`, `results/v2/paired/` and `results/v2/curves.csv`; write
 
 ## 2. Evaluation from the released checkpoints (CPU is enough; about 30 minutes)
 
-Download the checkpoint archive and check it. The SHA-256 of the archive is in `results/v2/archives_sha256.txt`
+Download the checkpoint archive from the release [`v2-artifacts`](https://github.com/davidj24/cs182-final-project/releases/tag/v2-artifacts) and check it. The SHA-256 of the archive is in `results/v2/archives_sha256.txt`
 and that of each file inside it in `results/v2/checkpoints_sha256.txt`:
 
 ```bash
 # from the repo root, with the archive downloaded into it
+curl -LO https://github.com/davidj24/cs182-final-project/releases/download/v2-artifacts/cs182_v2_checkpoints.tar.gz
 sha256sum -c --ignore-missing results/v2/archives_sha256.txt
 export CS282A_DATA=$HOME/cs182-data
 mkdir -p $CS282A_DATA
