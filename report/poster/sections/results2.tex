@@ -1,0 +1,8 @@
+Noise ($\sigma_d=4.8$ cm) gives Bayes a realistic error, so the comparison becomes fair. At $c=10$: noise-trained model \V{e1-noisy-noise-c10}, Bayes \V{e1-noisy-bayes-c10}, excess \V{vsb-noise-noise_v1-E1-c10}.
+\begin{center}\includegraphics[width=\figw]{fig_v2_noise.pdf}\end{center}
+{\small Left: same-force minus distinct-force context. Right: new measurements minus exact copies at equal length (below 0 = helped). 95\% bootstrap intervals over cubes.}
+\begin{itemize}
+\item \key{H2, force diversity} (500 cubes, $c=2$): distinct forces help the model by \V{e2-noise_e2big_v1-noise-BD-c2} and Bayes by \V{e2-noise_e2big_v1-bayes_train-BD-c2} ($10^{-4}$). On the original 50 cubes even Bayes' interval included 0, so we added 500 evaluation cubes; training was unchanged.
+\item \key{H3, copies vs.\ fresh:} 8 exact copies leave the model at \V{e3n-noise-copy-k8} (Bayes \V{e3n-bayes-copy-k8}); 8 fresh measurements bring it to \V{e3n-noise-fresh-k8} (Bayes \V{e3n-bayes-fresh-k8}).
+\item \key{The level stays above Bayes:} \V{vsb-noise-noise_v1-E3N/fresh/k=8-c10} with 8 fresh measurements.
+\end{itemize}

@@ -34,135 +34,26 @@
 \author{Soomi Lee \quad Catherine Zhuang \quad Kenneth Llontop \quad David Jo}
 \institute{EECS 182/282A Final Project, UC Berkeley, Fall 2026 \quad\textbullet\quad In-context learning of hidden physical dynamics from push interactions}
 
+\newcommand{\figw}{0.98\linewidth}\newcommand{\tabw}{\linewidth}
+\newlength{\qrsize}\setlength{\qrsize}{6cm}
 \newcommand{\key}[1]{\textbf{\color{bkblue}#1}}
 \setlength{\parskip}{0.35em}
 
 \tikzposterlatexaffectionproofoff
 \begin{document}
 \maketitle[width=0.97\paperwidth, roundedcorners=0, linewidth=0mm, innersep=1.2em]
-
 \begin{columns}
-% ------------------------------------------------------------------ column 1
-\column{0.31}
-\block{The question}{
-A robot pushes a cube with unknown mass $m$ and friction $\mu$ and must predict where the next push will leave it. Earlier pushes of the same cube are its only clue. We train a transformer to do this \emph{in context}: no weight updates, just a history of pushes in its input.
-
-A longer history usually means better predictions, but that does not say \emph{why}. More pushes can mean more information about $(m,\mu)$, or just more tokens. \key{Our task lets us change the information in a context while holding its length fixed}, and compare the model with the best possible predictor.
-}
-
-\block{Physics: when do pushes carry information?}{
-Force $F$ for time $T$, then the cube slides to a stop. Total distance:
-\[
-d = F T^2\,(A F - B), \qquad A=\frac{1}{2m^2\mu g},\quad B=\frac{1}{2m}
-\]
-So $y = d/(FT^2) = AF - B$ is a \key{straight line in $F$}.
-\begin{itemize}
-\item Pushes at \key{one force} all give the same $y$: after the first, new durations add \emph{no} information.
-\item Two pushes at \key{different forces} fix the line, hence $m$ and $\mu$.
-\end{itemize}
-Two contexts of equal length can therefore reveal very different amounts. Data: MuJoCo slide joint with explicit Coulomb friction (matches the formula to $3\times10^{-7}$); $m\in[0.5,1.5]$ kg, $\mu\in[0.3,0.6]$, $F\in[13,26]$ N.
-}
-
-\block{Model and the yardstick}{
-\begin{center}
-\begin{tikzpicture}[font=\normalsize, tok/.style={draw, rounded corners=3pt, minimum width=4.2cm, minimum height=2.1cm, align=center, line width=1pt}, push/.style={tok, fill=bkblue!12}, obs/.style={tok, fill=bkgold!35}]
-\node[push] (p1) {push 1\\$(F_1,T_1)$};
-\node[obs, right=4mm of p1] (o1) {outcome\\$d_1$};
-\node[right=4mm of o1] (dots) {$\cdots$};
-\node[push, right=4mm of dots] (pc) {push $c$\\$(F_c,T_c)$};
-\node[obs, right=4mm of pc] (oc) {outcome\\$d_c$};
-\node[push, right=4mm of oc, line width=3pt] (pq) {query\\$(F_q,T_q)$};
-\node[draw, fill=soft, minimum height=1.6cm, text width=27cm, align=center, below=1.4cm of dots, xshift=2.2cm] (tf) {causal transformer, 12 layers, width 256, 9.5M parameters};
-\foreach \n in {p1,o1,pc,oc,pq} \draw[-{Stealth[length=4mm]}, line width=1pt] (\n.south) -- (\n.south |- tf.north);
-\node[below=1.1cm of pq.south |- tf.south] (yh) {prediction $\hat d_q$};
-\draw[-{Stealth[length=4mm]}, line width=1.5pt] (pq.south |- tf.south) -- (yh.north);
-\end{tikzpicture}
-\end{center}
-Trained from scratch on 1,000 cubes $\times$ 32 pushes, 150k steps, for every context size $c=0\ldots10$.
-
-\key{Bayes reference:} knows the physics and the training prior and returns the posterior mean, the lowest possible squared error. The gap to it is information the model leaves unused.
-
-\key{Five configurations} (3 seeds each; fp32: 1): base; ctx (loss only on positions with context); noise (trained with measurement noise $\sigma_d=4.8$ cm); cubes10 ($10\times$ training cubes); fp32 (full-precision matmul).
-}
-
-\block{Heavier cubes than in training}{
-On cubes with $m\in[1.5,2.0]$ kg, context still helps: median error falls from \V{e4-pilot_v1-base-c0-mre}\% ($c=0$) to \V{e4-pilot_v1-base-c10-mre}\% ($c=10$), against \V{e1-nf-base-c10-mre}\% in range. The training-prior Bayes is wrong for these cubes, so the noise model beating it (\V{vsb-noise-noise_v1-E4/heavy-c10} at $c=10$) does \emph{not} mean better than optimal.
-}
-
-% ------------------------------------------------------------------ column 2
-\column{0.36}
-\block{Result 1: without noise, the model plateaus far above Bayes}{
-\begin{center}\includegraphics[width=0.98\linewidth]{fig_v2_e1.pdf}\end{center}
-\vspace{-0.4em}
-{\small Standardized MSE vs.\ context pushes $c$ on 100 unseen cubes (mean $\pm$1 SE over seeds). Dashed: Bayes.}
-
-\begin{itemize}
-\item \key{One push does almost everything:} median error falls from \V{e1-nf-base-c0-mre}\% to \V{e1-nf-base-c1-mre}\% (Bayes: \V{e1-nf-bayes-c1-mre}\%). This is the narrow prior, not a leak: one push pins the cube to a short segment of possible $(m,\mu)$.
-\item \key{Then it stalls.} At $c=10$: model \V{e1-nf-base-c10}, Bayes \V{e1-nf-bayes-c10}. Hypothesis H1 (near-optimal by $c=2$) is \textbf{not supported}.
-\end{itemize}
-}
-
-\block{What causes the plateau? One change at a time}{
-\begin{center}
-\renewcommand{\arraystretch}{1.25}
-\begin{tabular}{lcc}
-\toprule
-change vs.\ base & $c=2$ & $c=10$ \\
-\midrule
-ctx: loss only where there is context & \V{cfg-ctx-c2} & \V{cfg-ctx-c10} \\
-cubes10: $10\times$ training cubes & \V{cfg-cubes10-c2} & \V{cfg-cubes10-c10} \\
-fp32: full-precision matmul (1 seed) & \V{cfg-fp32-c2} & \V{cfg-fp32-c10} \\
-\bottomrule
-\end{tabular}
-\end{center}
-{\small Change in MSE as \% of base's MSE on the same test cases, with a 95\% paired bootstrap interval over test cubes.}
-
-Loss weighting and data quantity each explain part of it; precision shows no detectable effect. Each change removes at most about half of the error. \key{The gap to Bayes is still about 7 orders of magnitude.}
-}
-
-\block{Without noise, information contrasts are too small to test}{
-With two distinct forces, noise-free Bayes reaches $\sim10^{-10}$, so the benefit of force diversity is about the size of the model's own error. Exact copies of earlier pushes slightly \emph{lower} the model's error even though they add no information: a small length effect. Redundant pushes do not hurt.
-}
-
-% ------------------------------------------------------------------ column 3
-\column{0.33}
-\block{Result 2: with measurement noise, the model follows the information}{
-Noise ($\sigma_d=4.8$ cm) makes Bayes' error large enough to compare. At $c=10$: noise-trained model \V{e1-noisy-noise-c10}, Bayes \V{e1-noisy-bayes-c10}, an excess of \V{vsb-noise-noise_v1-E1-c10}.
-\begin{center}\includegraphics[width=0.98\linewidth]{fig_v2_noise.pdf}\end{center}
-\vspace{-0.4em}
-{\small Paired contrasts, 95\% bootstrap intervals over cubes. Left: same-force minus distinct-force context (new-force query). Right: new measurements minus exact copies at equal length (below 0 = helped).}
-
-\begin{itemize}
-\item \key{Force diversity (500 test cubes, $c=2$):} distinct forces help the model by \V{e2-noise_e2big_v1-noise-BD-c2}, Bayes by \V{e2-noise_e2big_v1-bayes_train-BD-c2} ($10^{-4}$ sMSE). On the original 50 cubes even Bayes' interval included 0, so we added 500 evaluation cubes; nothing about training changed.
-\item \key{Copies vs.\ fresh measurements (equal length):} 8 exact copies leave the model at \V{e3n-noise-copy-k8} (Bayes \V{e3n-bayes-copy-k8}); 8 fresh measurements bring it to \V{e3n-noise-fresh-k8} (Bayes \V{e3n-bayes-fresh-k8}).
-\item \key{But the level stays above Bayes:} \V{vsb-noise-noise_v1-E3N/fresh/k=8-c10} with 8 fresh measurements.
-\end{itemize}
-}
-
-\block{Takeaways}{
-\begin{enumerate}
-\item Under noise, the model's \key{gains} from informative pushes match the optimal estimator: its accuracy follows the information in the context, not its length.
-\item Without noise it \key{plateaus} far above optimal; loss weighting and more data help but do not close the gap.
-\item A 50-cube contrast lacked power even for Bayes; checking the optimal estimator first showed this before testing the model.
-\end{enumerate}
-\textbf{Limits:} idealized 1D physics, not real contact; one noise level; 3 seeds. Untested: longer training, larger models, heavy cubes for E2/E3.
-}
-
-\block{How to read the numbers}{
-\small sMSE: squared error divided by the training variance of $d$, the same denominator for every method. $a\pm b$: mean and standard error over 3 training seeds. $[\,\cdot\,,\,\cdot\,]$: 95\% paired bootstrap interval over test cubes, on errors averaged over seeds. Checkpoint chosen by validation loss on positions 1--10, fixed before the runs.
-}
-
-\block{}{
-\begin{minipage}{0.70\linewidth}
-\normalsize
-Code, data and checkpoints:\\
-\texttt{github.com/davidj24/cs182-final-project}\\
-(branch \texttt{v2-prep}; release \texttt{v2-artifacts})\\[0.3em]
-\small Every number on this poster is generated by \texttt{scripts/make\_v2\_report.py}.
-\end{minipage}\hfill
-\begin{minipage}{0.26\linewidth}\raggedleft
-\qrcode[height=6.5cm]{https://github.com/davidj24/cs182-final-project/tree/v2-prep}
-\end{minipage}
-}
+\column{0.24}
+\block{1. Research question}{\input{sections/question.tex}}
+\block{2. Experimental design}{\input{sections/design.tex}}
+\column{0.25}
+\block{3. Data}{\input{sections/data.tex}}
+\block{4. Optimization objective}{\input{sections/objective.tex}}
+\column{0.255}
+\block{5a. Results without noise: a plateau far above the baseline}{\input{sections/results1.tex}}
+\block{Takeaways and limits}{\input{sections/takeaways.tex}}
+\column{0.255}
+\block{5b. Results with noise: the model follows the information}{\input{sections/results2.tex}}
+\block{}{\input{sections/footer.tex}}
 \end{columns}
 \end{document}

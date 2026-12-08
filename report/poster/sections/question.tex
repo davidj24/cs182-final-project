@@ -1,0 +1,14 @@
+A cube has unknown mass $m$ and friction $\mu$. From a history of earlier pushes, a transformer predicts how far the next push moves it, \emph{in context}, with no weight updates.
+
+\key{Question.} Does the model's accuracy follow the \emph{information} in its context about $(m,\mu)$, or just the context's \emph{length}?
+
+\key{Hypotheses} (from our proposal).
+\begin{itemize}
+\item[H1] The model nears the optimal predictor once the context has as many pushes as unknowns ($c=2$).
+\item[H2] It needs pushes at \emph{different forces}; pushes that differ only in duration add no information.
+\item[H3] Redundant pushes do not hurt; under measurement noise, fresh repeats help.
+\end{itemize}
+
+\key{Literature.} Small transformers trained from scratch match least squares on linear functions in context (Garg et al., 2022). High-capacity transformers mimic the Bayes predictor where it is tractable (Panwar et al., 2023), and training-task diversity decides whether they stay Bayesian (Ravent\'os et al., 2023). So the exact Bayes predictor is the right yardstick.
+
+\key{Why interesting.} A falling error-vs-context curve cannot tell information from length. Our task can: two contexts of equal length can reveal very different amounts.

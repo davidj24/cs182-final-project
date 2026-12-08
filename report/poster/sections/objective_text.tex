@@ -1,0 +1,7 @@
+A training row is 11 pushes of one cube (22 tokens). The prediction for push $j$ is read at its push token, so it sees the $j-1$ earlier push--outcome pairs but never its own outcome. We minimize the \key{mean squared error} on standardized clean displacements:
+\[ L(\theta)=\frac{1}{11N}\sum_{n=1}^{N}\sum_{j=1}^{11}\big(\hat y_{nj}-y_{nj}\big)^2 \]
+\key{Why MSE:} under squared error the best predictor is the posterior mean, exactly what the Bayes baseline computes, so the two are compared on the model's own objective. One model learns every context size $c=0\ldots10$. ctx drops the $j=1$ (no-context) term, which made up 99.95\% of the pilot's loss.
+
+\key{Five configurations}, one change each: base; ctx (loss only where there is context); noise (trained with noise); cubes10 ($10\times$ cubes); fp32 (full precision). 3 seeds each (fp32: 1).
+
+AdamW, lr $10^{-4}$, batch 256, warm-up + cosine, 150k steps. Checkpoint: lowest validation loss on positions with context, fixed before the runs.

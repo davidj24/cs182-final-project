@@ -1,0 +1,26 @@
+\key{Physics.} Push with force $F$ for time $T$, then the cube slides to a stop:
+\[ d = F T^2\,(A F - B), \qquad A=\tfrac{1}{2m^2\mu g},\ \ B=\tfrac{1}{2m}. \]
+So $y=d/(FT^2)=AF-B$ is a \key{line in $F$}: pushes at one force all give the same $y$, while two different forces fix the line, hence $m$ and $\mu$.
+
+\begin{center}\resizebox{0.96\linewidth}{!}{%
+\begin{tikzpicture}[font=\normalsize, tok/.style={draw, rounded corners=3pt, minimum width=4.2cm, minimum height=2.1cm, align=center, line width=1pt}, push/.style={tok, fill=bkblue!12}, obs/.style={tok, fill=bkgold!35}]
+\node[push] (p1) {push 1\\$(F_1,T_1)$};
+\node[obs, right=4mm of p1] (o1) {outcome\\$d_1$};
+\node[right=4mm of o1] (dots) {$\cdots$};
+\node[push, right=4mm of dots] (pc) {push $c$\\$(F_c,T_c)$};
+\node[obs, right=4mm of pc] (oc) {outcome\\$d_c$};
+\node[push, right=4mm of oc, line width=3pt] (pq) {query\\$(F_q,T_q)$};
+\node[draw, fill=soft, minimum height=1.6cm, text width=27cm, align=center, below=1.4cm of dots, xshift=2.2cm] (tf) {causal transformer: 12 layers, width 256, 8 heads, 9.5M parameters};
+\foreach \n in {p1,o1,pc,oc,pq} \draw[-{Stealth[length=4mm]}, line width=1pt] (\n.south) -- (\n.south |- tf.north);
+\node[below=1.1cm of pq.south |- tf.south] (yh) {prediction $\hat d_q$};
+\draw[-{Stealth[length=4mm]}, line width=1.5pt] (pq.south |- tf.south) -- (yh.north);
+\end{tikzpicture}}\end{center}
+
+\key{Baseline: exact Bayes.} It knows the physics and the training prior and returns the posterior mean, the lowest possible squared error. The gap to it is information the model leaves unused.
+
+\key{Experiments} (frozen models, paired on the same test cubes):
+\begin{itemize}
+\item \textbf{E1} more context: $c=0,1,2,4,10$ random pushes.
+\item \textbf{E2} force diversity: same length, pushes at one force vs.\ distinct forces.
+\item \textbf{E3N} copies vs.\ fresh measurements of the same pushes, same length.
+\end{itemize}

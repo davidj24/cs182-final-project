@@ -1,0 +1,20 @@
+\key{Baselines:} exact Bayes (optimal) and the no-context prediction ($c=0$).
+\begin{center}\includegraphics[width=\figw]{fig_v2_e1.pdf}\end{center}
+{\small Standardized MSE vs.\ context pushes on 100 unseen cubes (mean $\pm$1 SE over seeds). Dashed: Bayes.}
+\begin{itemize}
+\item \key{One push does almost everything.} Median error falls from \V{e1-nf-base-c0-mre}\% to \V{e1-nf-base-c1-mre}\% (Bayes \V{e1-nf-bayes-c1-mre}\%): the narrow prior pins the cube down. Leakage tests found no leak.
+\item \key{Then the model stalls without noise.} At $c=10$: \V{e1-nf-base-c10} vs.\ Bayes \V{e1-nf-bayes-c10}. \textbf{H1 not supported.}
+\end{itemize}
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\resizebox{\tabw}{!}{\begin{tabular}{lcc}
+\toprule
+change vs.\ base & $c=2$ & $c=10$ \\
+\midrule
+ctx (loss only with context) & \V{cfg-ctx-c2} & \V{cfg-ctx-c10} \\
+cubes10 ($10\times$ cubes) & \V{cfg-cubes10-c2} & \V{cfg-cubes10-c10} \\
+fp32 (1 seed) & \V{cfg-fp32-c2} & \V{cfg-fp32-c10} \\
+\bottomrule
+\end{tabular}}
+\end{center}
+{\small Change in MSE, \% of base, 95\% paired bootstrap interval over test cubes.} Loss weighting and data each explain part of the plateau; precision shows no detectable effect. The gap to Bayes stays about 7 orders of magnitude.
