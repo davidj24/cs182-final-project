@@ -70,7 +70,7 @@ class RowSampler:
     a noise-free run with the same seed. gather() always returns the stored d_obs (fixed val noise).
     """
 
-    def __init__(self, split: dict, device, seed: int, noise_sigma: float = 0.0):
+    def __init__(self, split: dict, device, seed: int, noise_sigma: float = 0.0, with_params: bool = False):
         t = lambda a, dt: torch.as_tensor(np.asarray(a), dtype=dt, device=device)
         self.F = t(split["F"], torch.float64)
         self.T = t(split["k"], torch.float64) * DT
@@ -83,19 +83,27 @@ class RowSampler:
         self.noise_sigma = float(noise_sigma)
         self.noise_gen = torch.Generator(device=device)
         self.noise_gen.manual_seed(seed + 1_000_003)
+        # known-parameter control: also return each row's (log m, mu); off for every V2 run
+        self.with_params = with_params
+        if with_params:
+            self.log_m = torch.log(t(split["m"], torch.float64))
+            self.mu = t(split["mu"], torch.float64)
 
     def sample(self, batch: int) -> tuple[torch.Tensor, ...]:
         cube = torch.randint(0, self.n, (batch,), generator=self.gen, device=self.device)
         perm = torch.rand(batch, P, generator=self.gen, device=self.device).argsort(dim=1)[:, :N_PUSHES]
-        F, T, d_obs, d_clean = self.gather(cube, perm)
+        F, T, d_obs, d_clean, *params = self.gather(cube, perm)
         if self.noise_sigma > 0:
             eps = torch.randn(d_clean.shape, generator=self.noise_gen, device=self.device, dtype=d_clean.dtype)
             d_obs = d_clean + self.noise_sigma * eps
-        return F, T, d_obs, d_clean
+        return (F, T, d_obs, d_clean, *params)
 
     def gather(self, cube, idx):
         g = lambda a: a[cube[:, None], idx]
-        return g(self.F), g(self.T), g(self.d_obs), g(self.d_clean)
+        out = (g(self.F), g(self.T), g(self.d_obs), g(self.d_clean))
+        if self.with_params:
+            out = out + (self.log_m[cube], self.mu[cube])
+        return out
 
 
 def load_dataset(dataset_dir: str | Path, allow_synthetic: bool = False) -> dict:

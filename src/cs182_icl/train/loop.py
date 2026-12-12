@@ -46,8 +46,9 @@ def new_run_dir(root: Path, run_id: str) -> tuple[Path, str]:
 
 def batch_sq_err(model, norm, sampler_out) -> torch.Tensor:
     """(B, 11) squared errors; column j is the prediction made with j context pushes."""
-    F, T, d_obs, d_clean = sampler_out
-    tok = encode(norm, F.float(), T.float(), d_obs.float())
+    F, T, d_obs, d_clean, *params = sampler_out
+    params = tuple(p.float() for p in params) if params else None  # known-parameter control only
+    tok = encode(norm, F.float(), T.float(), d_obs.float(), params)
     y = standardize_target(norm, d_clean).float()
     return (model.push_predictions(tok) - y) ** 2
 

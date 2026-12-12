@@ -18,6 +18,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
 
 from cs182_icl.model.gpt2 import ModelConfig, PushGPT, count_params  # noqa: E402
+from cs182_icl.model.tokens import compute_param_norm  # noqa: E402
 from cs182_icl.train.data import RowSampler, load_dataset, make_synthetic  # noqa: E402
 from cs182_icl.train.loop import git_info, new_run_dir, train, warmup_steps  # noqa: E402
 
@@ -37,6 +38,8 @@ def main():
                     help="CUDA matmul precision: tf32 = pilot setting")
     ap.add_argument("--loss-first-pos", type=int, default=0,
                     help="first position in the training loss: 0 = pilot; 1 = drop the no-context position")
+    ap.add_argument("--known-params", action="store_true",
+                    help="control run: every push token also carries the cube's true log m and mu (token dim 7)")
     ap.add_argument("--eval-every", type=int, default=250)
     ap.add_argument("--run-id", default=None)
     ap.add_argument("--runs-root", default=None)
@@ -51,7 +54,9 @@ def main():
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     torch.manual_seed(args.seed)
     torch.backends.cuda.matmul.allow_tf32 = args.matmul == "tf32"
-    model = PushGPT(ModelConfig()).to(dev)
+    if args.known_params:
+        ds["norm"] = {**ds["norm"], **compute_param_norm(ds["train"]["m"], ds["train"]["mu"])}
+    model = PushGPT(ModelConfig(token_dim=7 if args.known_params else 5)).to(dev)
     n_params = count_params(model)
     print(f"parameters: {n_params:,}  device: {dev}  CUDA_VISIBLE_DEVICES={os.environ.get('CUDA_VISIBLE_DEVICES')}")
 
@@ -62,7 +67,7 @@ def main():
               "steps": args.steps, "seed": args.seed, "noise": args.noise, "batch": args.batch,
               "lr": args.lr, "weight_decay": args.wd, "warmup_steps": wu, "schedule": "linear warmup + cosine to 0",
               "matmul": args.matmul,
-              "loss_first_pos": args.loss_first_pos, "eval_every": args.eval_every, "max_seconds": args.max_seconds, "model": model.cfg.to_dict(),
+              "loss_first_pos": args.loss_first_pos, "known_params": args.known_params, "eval_every": args.eval_every, "max_seconds": args.max_seconds, "model": model.cfg.to_dict(),
               "params": n_params, "source_git": git, "argv": sys.argv,
               "cmd_config_sha256": None}
     config["cmd_config_sha256"] = hashlib.sha256(json.dumps(
@@ -76,8 +81,8 @@ def main():
                                                    "normalization_source": "train.npz only"}, indent=2))
     print("run dir:", run_dir)
 
-    train_s = RowSampler(ds["train"], dev, seed=args.seed, noise_sigma=args.noise)
-    val_s = RowSampler(ds["val"], dev, seed=0)
+    train_s = RowSampler(ds["train"], dev, seed=args.seed, noise_sigma=args.noise, with_params=args.known_params)
+    val_s = RowSampler(ds["val"], dev, seed=0, with_params=args.known_params)
     recs = train(model, ds["norm"], train_s, val_s, ds["val_rows"], steps=args.steps, lr=args.lr, wd=args.wd,
                  batch=args.batch, warmup=wu, eval_every=args.eval_every, max_seconds=args.max_seconds,
                  run_dir=run_dir, config=config, loss_first_pos=args.loss_first_pos)

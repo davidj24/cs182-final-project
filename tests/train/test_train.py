@@ -63,3 +63,42 @@ def test_train_loop_smoke(tmp_path):
     recs = train(model, norm, s, s, rows, steps=20, batch=8, eval_every=10, log_every=10, run_dir=tmp_path)
     assert (tmp_path / "best.pt").exists() and (tmp_path / "last.pt").exists()
     assert {"train", "val", "final"} <= {r["type"] for r in recs}
+
+
+def test_known_params_tokens_carry_log_m_and_mu():
+    import numpy as np
+    import torch
+    from cs182_icl.model.tokens import compute_norm, compute_param_norm, encode
+    from cs182_icl.train.data import RowSampler, make_synthetic
+    split = make_synthetic(20, seed=1)
+    norm = {**compute_norm(split["F"], split["k"], split["d_obs"]), **compute_param_norm(split["m"], split["mu"])}
+    plain = RowSampler(split, "cpu", seed=0)
+    known = RowSampler(split, "cpu", seed=0, with_params=True)
+    a, b = plain.sample(4), known.sample(4)
+    assert len(a) == 4 and len(b) == 6
+    for x, y in zip(a, b[:4]):
+        assert torch.equal(x, y)  # same rows; the flag only adds the parameters
+    tok5 = encode(norm, *(x.float() for x in a[:3]))
+    tok7 = encode(norm, *(x.float() for x in b[:3]), params=(b[4].float(), b[5].float()))
+    assert tok5.shape == (4, 22, 5) and tok7.shape == (4, 22, 7)
+    assert torch.equal(tok7[..., :5], tok5)
+    lm = (b[4].float() - norm["log_m"]["mean"]) / norm["log_m"]["std"]
+    assert torch.allclose(tok7[:, 0::2, 5], lm[:, None].expand(4, 11))
+    assert torch.all(tok7[:, 1::2, 5:] == 0)  # outcome tokens unchanged
+    assert np.isclose(norm["mu"]["mean"], split["mu"].mean())
+
+
+def test_known_params_model_trains_a_few_steps(tmp_path):
+    from cs182_icl.model.gpt2 import ModelConfig, PushGPT
+    from cs182_icl.model.tokens import compute_norm, compute_param_norm
+    from cs182_icl.train.data import RowSampler, fixed_rows, make_synthetic
+    from cs182_icl.train.loop import train
+    split = make_synthetic(30, seed=2)
+    norm = {**compute_norm(split["F"], split["k"], split["d_obs"]), **compute_param_norm(split["m"], split["mu"])}
+    model = PushGPT(ModelConfig(n_layer=1, n_embd=32, n_head=2, token_dim=7))
+    import torch
+    tr = RowSampler(split, torch.device("cpu"), seed=0, with_params=True)
+    va = RowSampler(split, torch.device("cpu"), seed=0, with_params=True)
+    recs = train(model, norm, tr, va, fixed_rows(30, 8, seed=0), steps=4, batch=8, eval_every=2,
+                 log_every=2, run_dir=tmp_path)
+    assert recs[-1]["type"] == "final" and (tmp_path / "best_ctx.pt").exists()
