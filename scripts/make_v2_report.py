@@ -19,6 +19,8 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
+import numpy as np
+
 REPO = Path(__file__).resolve().parents[1]
 RES = REPO / "results" / "v2"
 FIG = REPO / "report" / "v2" / "figures"
@@ -298,8 +300,31 @@ def ckpt_is_head(r: dict) -> bool:
     return r.get("checkpoint", "").removesuffix(".pt") in (HEAD, "")
 
 
-def table_e1(M: Metrics) -> str:
-    """E1 standardized MSE (mean +- SE over seeds) for every configuration, plus references."""
+def floor_rows(floor: dict | None, kind: str, ds: str) -> dict[int, tuple]:
+    """{c: (mean, se, n)} from floor_checks.py output: kind "known" (per seed) or "tcb" (one row per c)."""
+    if not floor or not floor.get(kind):
+        return {}
+    out = {}
+    if kind == "known":
+        by_c = {}
+        for r in floor["known"]:
+            if r["dataset"] == ds and r["checkpoint"].removesuffix(".pt") == HEAD:
+                by_c.setdefault(int(r["c"]), []).append(num(r["smse"]))
+        for c, v in by_c.items():
+            se = float(np.std(v, ddof=1) / np.sqrt(len(v))) if len(v) > 1 else float("nan")
+            out[c] = (float(np.mean(v)), se, len(v))
+    else:
+        for r in floor["tcb"]:
+            if r["dataset"] == ds:
+                out[int(r["c"])] = (num(r["smse"]), float("nan"), 1)
+    return out
+
+
+def table_e1(M: Metrics, floor: dict | None = None) -> str:
+    """E1 standardized MSE (mean +- SE over seeds) for every configuration, plus references.
+
+    With floor_checks.py output: a row for the known-parameter model (noise-free panel) and one for Bayes
+    over the training cubes (both panels)."""
     panels = (("pilot_v1", "Noise-free test set", ("base", "ctx", "cubes10", "fp32")),
               ("noise_v1", "Noisy test set ($\\sigma_d=0.048$\\,m)", ("base", "noise")))
     lines = ["\\begin{tabular}{l" + "c" * len(E1_CS) + "}", "\\toprule",
@@ -313,7 +338,15 @@ def table_e1(M: Metrics) -> str:
                 continue
             n = max(v[2] for v in vals if v)
             lines.append(f"{config} ($n={n}$) & " + " & ".join(pm(v) for v in vals) + " \\\\")
+        known = floor_rows(floor, "known", ds) if ds == "pilot_v1" else {}
+        if known:
+            n = max(v[2] for v in known.values())
+            lines.append(f"known $m,\\mu$ ($n={n}$) & " + " & ".join(pm(known.get(c)) for c in E1_CS) + " \\\\")
         lines.append("Bayes & " + " & ".join(sci(M.ref(ds, "e1", "E1", c, "bayes_train")) for c in E1_CS) + " \\\\")
+        tcb = floor_rows(floor, "tcb", ds)
+        if tcb:
+            lines.append("Bayes, train cubes & " + " & ".join(sci(tcb[c][0]) if c in tcb else "--" for c in E1_CS)
+                         + " \\\\")
         cells = []
         for c in E1_CS:  # physics fit: mean over the cases it determines; show coverage when not all
             v, n, ok = (M.ref(ds, "e1", "E1", c, "physics_fit", metric=k) for k in ("smse", "n", "n_ok"))
@@ -366,17 +399,26 @@ CONTRASTS = (
 )
 
 
-def table_contrasts(within: list[dict]) -> str:
-    """Information contrasts on the noisy sets, units of 1e-4 standardized squared error (bootstrap over cubes)."""
+def gain_row(gvb: list[dict], config: str, exp: str, ds: str, key: str, c: int) -> dict | None:
+    return next((r for r in gvb if r["config"] == config and r["experiment"] == exp and r["dataset"] == ds
+                 and r["contrast"].endswith(key) and int(r["c"]) == c and ckpt_is_head(r)), None)
+
+
+def table_contrasts(within: list[dict], gvb: list[dict] | None = None) -> str:
+    """Information contrasts on the noisy sets, units of 1e-4 standardized squared error (bootstrap over cubes).
+
+    Last column (with gain_vs_bayes.csv): the noise model's contrast minus Bayes', paired per cube."""
     who = ("bayes_train", "noise", "base")
-    lines = ["\\begin{tabular}{lcccc}", "\\toprule",
-             "Contrast & & Bayes & noise model & base model \\\\", "\\midrule"]
+    gvb = gvb or []
+    lines = ["\\begin{tabular}{lccccc}", "\\toprule",
+             "Contrast & & Bayes & noise model & base model & noise $-$ Bayes \\\\", "\\midrule"]
     for exp, ds, key, c, label, shown in CONTRASTS:
         cells = []
         for w in who:
             r = next((r for r in within if r["experiment"] == exp and r["dataset"] == ds and r["config"] == w
                       and r["contrast"].endswith(key) and int(r["c"]) == c and ckpt_is_head(r)), None)
             cells.append(ci_cell(r, -4))
+        cells.append(ci_cell(gain_row(gvb, "noise", exp, ds, key, c), -4))
         lines.append(f"{label} & {shown} & " + " & ".join(cells) + " \\\\")
     lines += ["\\bottomrule", "\\end{tabular}"]
     return "\n".join(lines) + "\n"
@@ -420,6 +462,33 @@ def table_vs_bayes(mvr: list[dict], M: Metrics) -> str:
 # ------------------------------------------------------------------ numbers quoted in the text
 def pct(x: float) -> str:
     return "--" if x is None or not math.isfinite(x) else f"{x:.2g}" if abs(x) < 10 else f"{x:.0f}"
+
+
+GAIN_KEYS = {"new-force query (B-D)": "BD", "familiar-force query (A-C)": "AC", "fresh minus copy, k=2": "fresh-k2",
+             "fresh minus copy, k=8": "fresh-k8", "new duration minus copy, k=8": "newdur-k8"}
+
+
+def floor_numbers(floor: dict | None, gvb: list[dict]) -> dict[str, str]:
+    """Keys for the final report's floor checks and gain differences."""
+    V = {}
+    for c, v in floor_rows(floor, "known", "pilot_v1").items():
+        V[f"known-c{c}"] = pm(v)
+        V[f"known-c{c}-mean"] = sci(v[0])
+    for ds in ("pilot_v1", "noise_v1"):
+        for c, v in floor_rows(floor, "tcb", ds).items():
+            V[f"tcb-{ds}-c{c}"] = sci(v[0])
+    if floor and floor.get("known"):
+        V["known-nseeds"] = str(len({r["seed"] for r in floor["known"]}))
+    for exp, ds, key, c, _, _ in CONTRASTS:
+        for config in ("noise", "base"):
+            r = gain_row(gvb, config, exp, ds, key, c)
+            tag = f"gvb-{config}-{ds}-{GAIN_KEYS[key]}-c{c}"
+            V[tag] = ci_cell(r, -4)
+            if r is not None and num(r["bayes_gain_m2"]):
+                g = num(r["bayes_gain_m2"])
+                m, lo, hi = (100 * num(r[k]) / abs(g) for k in ("mean_diff_m2", "ci_lo", "ci_hi"))
+                V[tag + "-pct"] = f"${m:+.0f}\\%$ $[{lo:+.0f}, {hi:+.0f}]$"
+    return V
 
 
 def numbers(M: Metrics, cfg: list[dict], within: list[dict], mvr: list[dict], val: list[dict]) -> dict[str, str]:
@@ -529,15 +598,21 @@ def table_ckpt(M: Metrics) -> str:
     return "\n".join(lines) + "\n"
 
 
-def tables(M: Metrics, paired: Path, val: list[dict]) -> None:
-    cfg, within, mvr = ((read(paired / f"{n}.csv") if (paired / f"{n}.csv").exists() else [])
-                        for n in ("config_vs_config", "within_config", "model_vs_reference"))
-    write_tex("tab_v2_e1.tex", table_e1(M))
+def read_floor(res: Path) -> dict:
+    f = res / "floor"
+    return {k: read(f / n) for k, n in (("known", "known_params.csv"), ("tcb", "train_cube_bayes.csv"))
+            if (f / n).exists()}
+
+
+def tables(M: Metrics, paired: Path, val: list[dict], floor: dict | None = None) -> None:
+    cfg, within, mvr, gvb = ((read(paired / f"{n}.csv") if (paired / f"{n}.csv").exists() else [])
+                             for n in ("config_vs_config", "within_config", "model_vs_reference", "gain_vs_bayes"))
+    write_tex("tab_v2_e1.tex", table_e1(M, floor))
     write_tex("tab_v2_configs.tex", table_configs(cfg))
-    write_tex("tab_v2_contrasts.tex", table_contrasts(within))
+    write_tex("tab_v2_contrasts.tex", table_contrasts(within, gvb))
     write_tex("tab_v2_vs_bayes.tex", table_vs_bayes(mvr, M))
     write_tex("tab_v2_ckpt.tex", table_ckpt(M))
-    write_numbers(numbers(M, cfg, within, mvr, val))
+    write_numbers({**numbers(M, cfg, within, mvr, val), **floor_numbers(floor, gvb)})
 
 
 # ------------------------------------------------------------------ main
@@ -561,7 +636,7 @@ def main(argv=None):
     within = read(RES / "paired" / "within_config.csv") if (RES / "paired" / "within_config.csv").exists() else []
     fig_noise_contrasts(within)
     val = read(RES / "agg" / "val_summary.csv") if (RES / "agg" / "val_summary.csv").exists() else []
-    tables(M, RES / "paired", val)
+    tables(M, RES / "paired", val, read_floor(RES))
 
 
 if __name__ == "__main__":

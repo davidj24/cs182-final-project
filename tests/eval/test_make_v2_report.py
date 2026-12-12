@@ -85,3 +85,28 @@ def test_table_configs_finds_cubes10_rows_labelled_with_both_datasets():
             "checkpoint": "best_ctx.pt", "mean_diff_m2": -s, "ci_lo": -2 * s, "ci_hi": -0.5 * s,
             "n_seed_pairs": "3", "seed_mean": -s, "seed_se": 0.1 * s}]
     assert "cubes10 $-$ base ($10^{-5}$) & 2 & $-1.00$" in table_configs(cfg)
+
+
+def test_table_e1_adds_known_parameter_and_training_cube_rows(tmp_path):
+    rows = [agg_row("base", "pilot_v1", "e1", "E1", c, "transformer", 1e-4) for c in (0, 1, 2, 4, 10)]
+    rows += [agg_row("base", "pilot_v1", "e1", "E1", c, "bayes_train", 1e-6) for c in (0, 1, 2, 4, 10)]
+    write_agg(tmp_path / "m.csv", rows)
+    floor = {"known": [{"dataset": "pilot_v1", "checkpoint": "best_ctx.pt", "seed": s, "c": c, "smse": 1e-6 * (s + 1)}
+                       for s in (0, 1, 2) for c in (0, 1, 2, 4, 10)],
+             "tcb": [{"dataset": "pilot_v1", "c": c, "smse": 2e-4} for c in (0, 1, 2, 4, 10)]}
+    tex = table_e1(Metrics(tmp_path / "m.csv"), floor)
+    known = next(line for line in tex.splitlines() if line.startswith("known"))
+    assert "($n=3$)" in known and "\\pm" in known
+    assert next(line for line in tex.splitlines() if line.startswith("Bayes, train cubes")).count("2\\times10^{-4}") == 5
+
+
+def test_gain_difference_column_and_percent_key():
+    from scripts.make_v2_report import floor_numbers, table_contrasts
+    s = 1e-4 * VAR_PILOT
+    gvb = [{"config": "noise", "experiment": "e3n", "dataset": "noise_v1", "contrast": "fresh minus copy, k=8",
+            "c": "10", "checkpoint": "best_ctx.pt", "mean_diff_m2": 0.08 * s, "ci_lo": -0.5 * s, "ci_hi": 0.88 * s,
+            "bayes_gain_m2": -4.0 * s}]
+    row = next(line for line in table_contrasts([], gvb).splitlines() if line.startswith("E3N fresh") and "k=8" in line)
+    assert row.rstrip(" \\").endswith("$+0.08$ $[-0.50, +0.88]$")
+    V = floor_numbers(None, gvb)
+    assert V["gvb-noise-noise_v1-fresh-k8-c10-pct"] == "$+2\\%$ $[-12, +22]$"
