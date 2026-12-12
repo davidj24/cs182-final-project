@@ -8,13 +8,16 @@ Final project for CS 182 / 282A (Designing, Visualizing and Understanding Deep N
 
 ## Reviewers: start here
 
-[report/v1/README.md](report/v1/README.md) explains how to regenerate the report's figures and tables (CPU only, about a minute):
-
-```bash
-python -m pip install matplotlib
-python scripts/make_report_figures.py
-python scripts/make_report_tables.py
-```
+- **Final report:** [`report/v2/main.tex`](report/v2/main.tex) (build with `latexmk -pdf main.tex` in `report/v2/`).
+- **Reproduce every figure, table and quoted number** from the committed result CSVs (CPU, under a minute): see [`report/v2/README.md`](report/v2/README.md), level 1:
+  ```bash
+  uv sync
+  uv run python scripts/make_v2_report.py
+  ```
+- **Trained checkpoints and raw results:** GitHub release [`v2-artifacts`](https://github.com/davidj24/cs182-final-project/releases/tag/v2-artifacts) (checksums in `results/v2/`). `report/v2/README.md` level 2 re-evaluates them; level 3 retrains.
+- **Known-parameter control** (final report): `scripts/train.py --known-params`, evaluated by `scripts/floor_checks.py`.
+- **Poster:** [`report/poster/`](report/poster/). **Code walkthrough and results guide:** [`docs/explainer.md`](docs/explainer.md).
+- The V1 report and its reproduction steps are in [`report/v1/`](report/v1/README.md).
 
 The sections below describe the full development environment.
 
