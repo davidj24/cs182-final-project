@@ -487,7 +487,8 @@ def floor_numbers(floor: dict | None, gvb: list[dict]) -> dict[str, str]:
             if r is not None and num(r["bayes_gain_m2"]):
                 g = num(r["bayes_gain_m2"])
                 m, lo, hi = (100 * num(r[k]) / abs(g) for k in ("mean_diff_m2", "ci_lo", "ci_hi"))
-                V[tag + "-pct"] = f"${m:+.0f}\\%$ $[{lo:+.0f}, {hi:+.0f}]$"
+                m, lo, hi = (int(round(x)) for x in (m, lo, hi))  # integers: no "-0"
+                V[tag + "-pct"] = f"${m:+d}\\%$ $[{lo:+d}, {hi:+d}]$"
     return V
 
 
