@@ -8,14 +8,14 @@ Final project for CS 182 / 282A (Designing, Visualizing and Understanding Deep N
 
 ## Reviewers: start here
 
-- **Final report:** [`report/v2/main.tex`](report/v2/main.tex) (build with `latexmk -pdf main.tex` in `report/v2/`).
+- **Final report:** [`report/v2/cs182_final_report.pdf`](report/v2/cs182_final_report.pdf), source [`report/v2/main.tex`](report/v2/main.tex) (build with `latexmk -pdf main.tex` in `report/v2/`).
 - **Reproduce every figure, table and quoted number** from the committed result CSVs (CPU, under a minute): see [`report/v2/README.md`](report/v2/README.md), level 1:
   ```bash
   uv sync
   uv run python scripts/make_v2_report.py
   ```
 - **Trained checkpoints and raw results:** GitHub release [`v2-artifacts`](https://github.com/davidj24/cs182-final-project/releases/tag/v2-artifacts) (checksums in `results/v2/`). `report/v2/README.md` level 2 re-evaluates them; level 3 retrains.
-- **Known-parameter control** (final report): `scripts/train.py --known-params`, evaluated by `scripts/floor_checks.py`.
+- **Known-parameter control** (final report): `scripts/train.py --known-params`, evaluated by `scripts/floor_checks.py`; checkpoints are the release asset `cs182_final_known_params_checkpoints.tar.gz` (steps in `report/v2/README.md`).
 - **Poster:** [`report/poster/`](report/poster/). **Code walkthrough and results guide:** [`docs/explainer.md`](docs/explainer.md).
 - The V1 report and its reproduction steps are in [`report/v1/`](report/v1/README.md).
 

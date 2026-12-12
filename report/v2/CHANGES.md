@@ -26,7 +26,7 @@ Reviews: 4 on V2 (CMT paper 83), 7 on V1 (paper 65). Soomi's wording fixes (`REV
 
 | Review request | Where | What we did |
 |---|---|---|
-| Measure the architecture's own error floor: same model given the true m and mu (all 4 V2 reviewers; V1 R4, R7) | Methods "Floor checks", Results 4.2, Table 2 | New known-parameter model (`scripts/train.py --known-params`, 3 seeds, 150k steps, same checkpoint rule), evaluated by `scripts/floor_checks.py` |
+| Measure the architecture's own error floor: same model given the true m and mu (all 4 V2 reviewers; V1 R4, R7) | Methods "Floor checks", Results 4.2, Table 2 | New known-parameter model (`scripts/train.py --known-params`, 3 seeds, 150k steps, same checkpoint rule), evaluated by `scripts/floor_checks.py`. Result: its sMSE is about 1e-7; base's error is about 250 times higher, so most of base's error is inferring the cube; the control itself stays more than four orders of magnitude above Bayes |
 | Compare with Bayes over the 1,000 training cubes (V1 R4, R7) | Results 4.2, Table 2 | Added (`floor_checks.py`); it is worse than every transformer configuration |
 | Re-evaluate with TF32 off (V1 R4, R7) | Results 4.2 | Evaluation already runs in full float32; CPU re-prediction matches; training precision is the fp32 configuration |
 | Directly test model gain minus Bayes gain instead of "similar" (all 4 V2 reviewers) | Results 4.5, Table 4 last column | New paired bootstrap (`paired_v2.py` -> `gain_vs_bayes.csv`) |
