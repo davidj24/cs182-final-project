@@ -66,6 +66,26 @@ uv run python scripts/make_v2_report.py --export-curves --runs $CS282A_DATA/runs
 `git diff results/v2` should then show no numeric change beyond floating-point noise in the transformer columns
 (GPU and CPU arithmetic differ slightly; `scripts/compare_results.py` reports relative differences).
 
+### Floor checks (final report)
+
+The known-parameter control is a separate release asset. Extract it next to the other runs, then run the floor checks (CPU, a few minutes):
+
+```bash
+curl -LO https://github.com/davidj24/cs182-final-project/releases/download/v2-artifacts/cs182_final_known_params_checkpoints.tar.gz
+sha256sum -c --ignore-missing results/v2/archives_sha256.txt
+mkdir -p $CS282A_DATA/runs
+tar -xzf cs182_final_known_params_checkpoints.tar.gz -C $CS282A_DATA/runs   # creates runs/final_known/known_s<seed>/
+(cd $CS282A_DATA/runs && sha256sum -c $OLDPWD/results/v2/known_params_checkpoints_sha256.txt)
+PYTHONPATH=src uv run python scripts/floor_checks.py --data $CS282A_DATA --out results/v2/floor
+```
+
+To retrain them (GPU, about 80 minutes each on one RTX 5090), for seed in 0, 1, 2:
+
+```bash
+uv run python scripts/train.py --dataset $CS282A_DATA/datasets/pilot_v1 --steps 150000 --seed 0 \
+    --eval-every 1000 --known-params --runs-root $CS282A_DATA/runs/final_known --run-id known_s0
+```
+
 ## 3. Full retraining (GPU; about 7 to 9 hours on one RTX 5090)
 
 Same commands as section 2 without the checkpoint archive; `report/v2/RUN_5090.md` has the step-by-step
