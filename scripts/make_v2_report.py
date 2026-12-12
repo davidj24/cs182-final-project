@@ -492,6 +492,18 @@ def floor_numbers(floor: dict | None, gvb: list[dict]) -> dict[str, str]:
     return V
 
 
+def floor_ratios(M: "Metrics", floor: dict | None) -> dict[str, str]:
+    """How many times base's (and ctx's) seed-mean E1 sMSE exceeds the known-parameter model's, per c."""
+    V = {}
+    known = floor_rows(floor, "known", "pilot_v1")
+    for config in ("base", "ctx"):
+        for c in (2, 10):
+            v = M.get(config, "pilot_v1", "e1", "E1", c)
+            if v and c in known and known[c][0] > 0:
+                V[f"known-ratio-{config}-c{c}"] = f"{v[0] / known[c][0]:.0f}"
+    return V
+
+
 def numbers(M: Metrics, cfg: list[dict], within: list[dict], mvr: list[dict], val: list[dict]) -> dict[str, str]:
     """Every number the V2 text quotes, keyed for \\V{key} in main.tex. Missing inputs give '--'."""
     V: dict[str, str] = {}
@@ -613,7 +625,9 @@ def tables(M: Metrics, paired: Path, val: list[dict], floor: dict | None = None)
     write_tex("tab_v2_contrasts.tex", table_contrasts(within, gvb))
     write_tex("tab_v2_vs_bayes.tex", table_vs_bayes(mvr, M))
     write_tex("tab_v2_ckpt.tex", table_ckpt(M))
-    write_numbers({**numbers(M, cfg, within, mvr, val), **floor_numbers(floor, gvb)})
+    V = {**numbers(M, cfg, within, mvr, val), **floor_numbers(floor, gvb)}
+    V.update(floor_ratios(M, floor))
+    write_numbers(V)
 
 
 # ------------------------------------------------------------------ main
