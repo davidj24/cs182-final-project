@@ -65,3 +65,23 @@ def test_seed_stats_handles_one_or_no_seed():
     assert seed_stats([])["n_seed_pairs"] == 0
     one = seed_stats([1.5])
     assert one["seed_mean"] == 1.5 and math.isnan(one["seed_se"])
+
+
+def test_gain_difference_subtracts_bayes_gain_per_item():
+    from scripts.paired_v2 import gain_difference
+    # items 1..3: model gain (X - Y) = -4 on every seed; Bayes gain = -3, -4, -5 -> differences -1, 0, +1
+    model = {s: {} for s in (0, 1)}
+    for s in (0, 1):
+        for i in (1, 2, 3):
+            model[s][(i, "X", 2)] = 1.0 + s
+            model[s][(i, "Y", 2)] = 5.0 + s
+    bayes = {}
+    for i, g in zip((1, 2, 3), (-3.0, -4.0, -5.0)):
+        bayes[(i, "X", 2)] = 10.0 + g
+        bayes[(i, "Y", 2)] = 10.0
+    (row,) = gain_difference(model, bayes, [("x minus y", "X", "Y")])
+    assert row["n"] == 3 and row["c"] == 2
+    assert row["mean_diff_m2"] == pytest.approx(0.0)
+    assert row["model_gain_m2"] == pytest.approx(-4.0) and row["bayes_gain_m2"] == pytest.approx(-4.0)
+    assert row["ci_lo"] <= 0.0 <= row["ci_hi"]
+    assert row["n_seed_pairs"] == 2 and row["seed_mean"] == pytest.approx(0.0)

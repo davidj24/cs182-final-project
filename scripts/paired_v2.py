@@ -12,6 +12,9 @@ test case, and compared on the same test cubes:
                            bayes_train): E2 same-force minus distinct-force, E3N fresh (or
                            new-duration) minus copy, E3 k copies minus none
   model_vs_reference.csv   transformer minus a reference estimator (Bayes, physics fit)
+  gain_vs_bayes.csv        difference of differences: a within-configuration contrast of the transformer
+                           minus the same contrast of training-prior Bayes, per test cube (added for the
+                           final report: tests whether the model's gain from information equals Bayes')
 
 Columns: n (test cubes), mean_diff_m2 (mean over cubes of the seed-averaged difference in squared
 error), ci_lo/ci_hi (95% bootstrap over cubes, 2,000 resamples, seed 0), and, where both sides have
@@ -113,6 +116,33 @@ def contrast(errs: dict[int, dict], pairs: list[tuple[str, str, str]], match_c: 
             per_seed = [float(np.mean([errs[s][xs[i]] - errs[s][ys[i]] for i in items])) for s in seeds]
             rows.append({"contrast": label, "c": c, "n": st["n"], "mean_diff_m2": st["mean_diff"],
                          "ci_lo": st["ci_lo"], "ci_hi": st["ci_hi"], **seed_stats(per_seed)})
+    return rows
+
+
+def gain_difference(model: dict[int, dict], bayes: dict[tuple, float], pairs: list[tuple[str, str, str]],
+                    match_c: bool = True) -> list[dict]:
+    """(model X - model Y) - (Bayes X - Bayes Y) per item, then mean over items with a bootstrap interval.
+
+    model: {seed: {case key: sq err}}; bayes: {case key: sq err}. Model errors are averaged over seeds
+    per case (as in contrast()); per-seed values give seed_mean/seed_se."""
+    m = seed_mean(model)
+    seeds = sorted(model)
+    rows = []
+    for label, cx, cy in pairs:
+        for c in sorted({k[2] for k in m if k[1] == cx}):
+            def pick(d, cond, cc):
+                return {k[0]: k for k in d if k[1] == cond and (k[2] == cc if (match_c or cond == cx) else True)}
+            mx, my, bx, by = pick(m, cx, c), pick(m, cy, c), pick(bayes, cx, c), pick(bayes, cy, c)
+            items = sorted(set(mx) & set(my) & set(bx) & set(by))
+            if not items:
+                continue
+            bgain = {i: bayes[bx[i]] - bayes[by[i]] for i in items}
+            st = summarize_diff(np.array([m[mx[i]] - m[my[i]] - bgain[i] for i in items]), seed=0)
+            per_seed = [float(np.mean([model[s][mx[i]] - model[s][my[i]] - bgain[i] for i in items])) for s in seeds]
+            rows.append({"contrast": label, "c": c, "n": st["n"], "mean_diff_m2": st["mean_diff"],
+                         "ci_lo": st["ci_lo"], "ci_hi": st["ci_hi"],
+                         "model_gain_m2": float(np.mean([m[mx[i]] - m[my[i]] for i in items])),
+                         "bayes_gain_m2": float(np.mean(list(bgain.values()))), **seed_stats(per_seed)})
     return rows
 
 
@@ -273,6 +303,16 @@ def main(argv=None):
                 rows.append({"config": config, "reference": ref, "dataset": ds_name, "experiment": exp,
                              "checkpoint": a.ckpt, "n_seeds": len(e), **r})
     write(a.out / "model_vs_reference.csv", rows)
+
+    rows = []
+    for (config, ds_name, exp), e in sorted(errs.items()):
+        if ("bayes_train", ds_name, exp) not in refs:
+            continue
+        pairs, match_c = within_pairs(exp, {c.item.condition for c in cases[(ds_name, exp)]})
+        for r in gain_difference(e, refs[("bayes_train", ds_name, exp)][0], pairs, match_c):
+            rows.append({"config": config, "dataset": ds_name, "experiment": exp, "checkpoint": a.ckpt,
+                         "n_seeds": len(e), **r})
+    write(a.out / "gain_vs_bayes.csv", rows)
 
 
 if __name__ == "__main__":
