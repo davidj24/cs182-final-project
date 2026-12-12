@@ -77,7 +77,12 @@ Metrics: standardized MSE = squared error / training Var(d) (2.33 m²), same den
   - The contrast matches Bayes. The levels don't quite: noise model is +3% [0, 6] (cell B) and +7% [3, 10] (cell D) above Bayes, both significant.
 - E3N fresh-copy at k=8 (1e-4): noise -4.38 vs Bayes -4.43. Copies: noise model's error falls from 6.2e-4 (k=0) to 5.8e-4 (k=8), against Bayes' 5.6e-4 (+5% [-9, +17]); Bayes is flat. Fresh k=8: 1.4e-4 vs Bayes 1.1e-4, +27% [+7, +51]: the model uses fresh measurements but not fully.
 - Heavy cubes (E4): noise model beats training-prior Bayes by 19% (c=2) and 41% (c=10). That Bayes's prior excludes m>1.5, so it is not optimal; this is not "better than optimal".
-- Honest one-liner: under noise the transformer's *gains* from information match Bayes; its *level* is close to Bayes but measurably above it when contexts get long and informative. Without noise it plateaus far above Bayes.
+- **Final-report floor checks.**
+  - Known-parameter control (same model, true log m and mu appended to every push token, 3 seeds): sMSE 1.2e-7 at c=0, 8.9e-8 at c=10. Base is 253x higher at c=2 and 246x at c=10 (ctx 130x). So most of the transformer's error is inferring the cube. The control is still >4 orders above Bayes (2.7e-12): this architecture/training has its own floor.
+  - Bayes over the 1,000 training cubes: 1.4e-4 at c=10 (noise-free), 2.2e-4 (noisy). Worse than every configuration, so the transformer is not just recalling training cubes.
+  - Precision: evaluation already ran with TF32 off (PyTorch default); a CPU re-evaluation of base reproduces the GPU numbers.
+- **Final-report gain tests (model gain minus Bayes gain, paired bootstrap, 1e-4 sMSE).** Noise model: E3N fresh-copy k=8 +0.05 [-0.65, +0.92] (+1% [-15, +21] of Bayes' gain); k=2 -0.19 [-0.57, +0.19]; new durations k=8 -0.10 [-0.74, +0.67]; E2 B-D on 500 cubes c=2 -0.10 [-0.45, +0.28] (-2% [-10, +7]). No detectable difference. Base at k=8 gains *more* than Bayes (-4.38 [-8.41, -0.85]) because its error with copies is high.
+- Honest one-liner: under noise the transformer's *gains* from information show no detectable difference from Bayes' in paired tests; its *level* is close to Bayes but measurably above it when contexts get long and informative. Without noise it plateaus far above Bayes.
 
 ## 7. Likely oral-exam questions
 
