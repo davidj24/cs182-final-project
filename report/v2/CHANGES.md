@@ -52,6 +52,8 @@ Draft on branch `report-final`; not merged.
 | Figures | Figures 2-4 | Width 0.93 to 0.83 of the line, to fit the page limit |
 
 | Hyperparameter sensitivity check | Appendix A, Results 4.2 | Five 50k-step runs, one setting changed each (learning rate x3 and /3, batch 64, weight decay 0, plus the 50k reference). Every run plateaus at 6.7-7.7 mm at c=10; 50k steps give 7.3 mm against 7.0-7.2 mm at 150k, so "training length untested" is replaced by this result |
+| Related work to two pages | Section 2 | Two new paragraphs: probing (Alain and Bengio 2016; Hewitt and Liang 2019) and exact arithmetic in neural networks (Madsen and Johansen 2019; Nogueira et al. 2021). All four references checked against arXiv or Crossref |
+| Space for it | Introduction, Methods 3.4-3.5, Results 4.2-4.4, Discussion | "Changes since the proposal" list, the probe numbers, the physics-fit formulas and the familiar-force E2 result moved to appendices (new Appendix B); abstract shortened to about 180 words; several sentences tightened; figures at 0.80 of the line width |
 
 Core paper: 10 pages. Not done: release of the ratio and sensitivity checkpoints; combining ctx, cubes10 and
 ratio; training beyond 150k steps.
