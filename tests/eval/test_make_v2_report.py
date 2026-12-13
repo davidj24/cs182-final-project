@@ -110,3 +110,24 @@ def test_gain_difference_column_and_percent_key():
     assert row.rstrip(" \\").endswith("$+0.08$ $[-0.50, +0.88]$")
     V = floor_numbers(None, gvb)
     assert V["gvb-noise-noise_v1-fresh-k8-c10-pct"] == "$+2\\%$ $[-12, +22]$"
+
+
+import scripts.make_v2_report as R  # noqa: E402
+
+
+def test_ratio_runs_get_a_row_in_both_e1_tables(tmp_path):
+    """The y-input, y-output runs (eval_y_run.py) appear as "ratio" in the E1 and configuration tables."""
+    y = {"agg": [{"config": "y", "checkpoint": "best_ctx.pt", "c": "10", "n_seeds": "3", "smse_mean": "1.2e-5",
+                  "smse_se": "3e-7"}],
+         "paired": [{"a": "y", "b": "base", "checkpoint": "best_ctx.pt", "c": "10", "n": "100",
+                     "mean_diff_m2": str(-1e-5 * R.VAR_PILOT), "ci_lo": str(-2e-5 * R.VAR_PILOT),
+                     "ci_hi": str(-0.5e-5 * R.VAR_PILOT), "seed_mean_m2": str(-1e-5 * R.VAR_PILOT),
+                     "seed_se_m2": str(1e-6 * R.VAR_PILOT), "n_seed_pairs": "3"}]}
+    assert R.y_rows(y)[10] == (1.2e-5, 3e-7, 3)
+    cfg = R.table_configs(R.y_config_rows(y))
+    assert "ratio $-$ base ($10^{-5}$) & 10 & $-1.00$ $[-2.00, -0.50]$$^*$ & $-1.00\\pm0.10$" in cfg
+
+
+def test_mm_converts_standardized_mse_to_millimetres():
+    assert R.mm(49e-6 / R.VAR_PILOT) == "7"      # 7 mm RMSE
+    assert R.mm(None) == "--"

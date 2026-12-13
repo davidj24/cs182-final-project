@@ -4,7 +4,9 @@
     python scripts/make_v2_report.py --export-curves --runs $CS282A_DATA/runs/v2_150000   # refresh results/v2/curves.csv first
 
 Inputs: results/v2/agg/seed_metrics.csv and val_summary.csv (scripts/aggregate_seeds.py),
-results/v2/paired/*.csv (scripts/paired_v2.py), results/v2/curves.csv (--export-curves).
+results/v2/paired/*.csv (scripts/paired_v2.py), results/v2/curves.csv (--export-curves), and when present
+results/v2/floor/ (scripts/floor_checks.py), results/v2/ytarget/ (scripts/eval_y_run.py), results/v2/probe/
+(scripts/probe_cube.py) and results/v2/diagnostics/ (scripts/stall_diagnostics.py).
 Every number in the V2 tables is printed from these files; nothing is typed in by hand.
 Headline checkpoint: best_ctx (lowest validation loss over positions 1-10), fixed before the runs.
 """
@@ -26,6 +28,7 @@ RES = REPO / "results" / "v2"
 FIG = REPO / "report" / "v2" / "figures"
 TAB = REPO / "report" / "v2" / "tables"
 HEAD = "best_ctx"
+Y_LABEL = "ratio"  # report name of the y-input, y-output runs (results/v2/ytarget; config "y" in the CSVs)
 CONFIG_LABEL = {"base": "base", "ctx": "ctx (loss on positions 1--10)", "noise": "noise",
                 "cubes10": "cubes10 (10$\\times$ cubes)", "fp32": "fp32 (one seed)"}
 COLORS = {"base": "#1f77b4", "ctx": "#ff7f0e", "noise": "#2ca02c", "cubes10": "#9467bd", "fp32": "#8c564b",
@@ -320,7 +323,21 @@ def floor_rows(floor: dict | None, kind: str, ds: str) -> dict[int, tuple]:
     return out
 
 
-def table_e1(M: Metrics, floor: dict | None = None) -> str:
+def y_rows(y: dict | None) -> dict[int, tuple]:
+    """{c: (sMSE mean, SE over seeds, n seeds)} of the ratio runs at the headline checkpoint (eval_y_run.py)."""
+    return {int(r["c"]): (num(r["smse_mean"]), num(r["smse_se"]), int(r["n_seeds"]))
+            for r in (y or {}).get("agg", []) if r["config"] == "y" and ckpt_is_head(r)}
+
+
+def y_config_rows(y: dict | None) -> list[dict]:
+    """The ratio runs' paired rows (eval_y_run.py) in the column layout of paired_v2's config_vs_config.csv."""
+    return [{"a": r["a"], "b": r["b"], "dataset": "pilot_v1", "experiment": "e1", "checkpoint": r["checkpoint"],
+             "condition": "E1", "c": r["c"], "n": r["n"], "mean_diff_m2": r["mean_diff_m2"], "ci_lo": r["ci_lo"],
+             "ci_hi": r["ci_hi"], "n_seed_pairs": r["n_seed_pairs"], "seed_mean": r["seed_mean_m2"],
+             "seed_se": r["seed_se_m2"]} for r in (y or {}).get("paired", [])]
+
+
+def table_e1(M: Metrics, floor: dict | None = None, y: dict | None = None) -> str:
     """E1 standardized MSE (mean +- SE over seeds) for every configuration, plus references.
 
     With floor_checks.py output: a row for the known-parameter model (noise-free panel) and one for Bayes
@@ -338,6 +355,10 @@ def table_e1(M: Metrics, floor: dict | None = None) -> str:
                 continue
             n = max(v[2] for v in vals if v)
             lines.append(f"{config} ($n={n}$) & " + " & ".join(pm(v) for v in vals) + " \\\\")
+        ratio = y_rows(y) if ds == "pilot_v1" else {}
+        if ratio:
+            n = max(v[2] for v in ratio.values())
+            lines.append(f"{Y_LABEL} ($n={n}$) & " + " & ".join(pm(ratio.get(c)) for c in E1_CS) + " \\\\")
         known = floor_rows(floor, "known", ds) if ds == "pilot_v1" else {}
         if known:
             n = max(v[2] for v in known.values())
@@ -366,17 +387,19 @@ def base_dataset(r: dict) -> str:
 
 def table_configs(cfg: list[dict]) -> str:
     """Each configuration minus base on E1 (same test cases): bootstrap over cubes and seed-matched SE."""
-    order = (("ctx", "pilot_v1", -5), ("cubes10", "pilot_v1", -5), ("fp32", "pilot_v1", -5), ("noise", "noise_v1", -4))
+    order = (("ctx", "pilot_v1", -5), ("cubes10", "pilot_v1", -5), ("y", "pilot_v1", -5), ("fp32", "pilot_v1", -5),
+             ("noise", "noise_v1", -4))
     lines = ["\\begin{tabular}{llcc}", "\\toprule",
              "Comparison (units) & $c$ & over cubes: mean [95\\% CI] & over seeds: mean $\\pm$ SE \\\\", "\\midrule"]
     for a, ds, e in order:
         rows = [r for r in cfg if r["a"] == a and r["b"] == "base" and base_dataset(r) == ds and r["experiment"] == "e1"
                 and ckpt_is_head(r)]
         added = False
-        for c in (1, 2, 10):
+        for c in (2, 10):  # the two context sizes the text discusses
             r = next((r for r in rows if int(r["c"]) == c), None)
             if r is not None:
-                lines.append(f"{a} $-$ base ($10^{{{e}}}$) & {c} & {ci_cell(r, e)} & {seed_cell(r, e)} \\\\")
+                name = Y_LABEL if a == "y" else a
+                lines.append(f"{name} $-$ base ($10^{{{e}}}$) & {c} & {ci_cell(r, e)} & {seed_cell(r, e)} \\\\")
                 added = True
         if added:
             lines.append("\\addlinespace")
@@ -523,7 +546,8 @@ def numbers(M: Metrics, cfg: list[dict], within: list[dict], mvr: list[dict], va
             r = M.ref(ds, "e1", "E1", c, "bayes_train", metric="median_rel_err")
             V[f"e1-{tag}-bayes-c{c}-mre"] = sci(100 * r) if r is not None else "--"
     # configuration minus base on E1, as % of base's MSE on the same cases (bootstrap over cubes)
-    for a, ds in (("ctx", "pilot_v1"), ("cubes10", "pilot_v1"), ("fp32", "pilot_v1"), ("noise", "noise_v1")):
+    for a, ds in (("ctx", "pilot_v1"), ("cubes10", "pilot_v1"), ("y", "pilot_v1"), ("fp32", "pilot_v1"),
+                  ("noise", "noise_v1")):
         for c in (1, 2, 10):
             r = next((r for r in cfg if r["a"] == a and r["b"] == "base" and base_dataset(r) == ds
                       and r["experiment"] == "e1" and int(r["c"]) == c and ckpt_is_head(r)), None)
@@ -583,6 +607,69 @@ def numbers(M: Metrics, cfg: list[dict], within: list[dict], mvr: list[dict], va
     return V
 
 
+def mm(smse: float | None) -> str:
+    """RMSE in millimetres from a standardized MSE (pilot variance)."""
+    return "--" if smse is None or not math.isfinite(smse) else f"{1e3 * math.sqrt(smse * VAR_PILOT):.2g}"
+
+
+def stall_numbers(M: Metrics, floor: dict | None, y: dict | None, probe: list[dict], diag: dict) -> dict[str, str]:
+    """Keys for the plateau paragraph: RMSE in mm, the ratio runs, the probe and the two diagnostics."""
+    V = {}
+    known, ratio = floor_rows(floor, "known", "pilot_v1"), y_rows(y)
+    for c in (1, 2, 10):
+        for config in ("base", "ctx", "cubes10"):
+            v = M.get(config, "cubes10_v1" if config == "cubes10" else "pilot_v1", "e1", "E1", c)
+            V[f"mm-{config}-c{c}"] = mm(v[0]) if v else "--"
+        V[f"mm-bayes-c{c}"] = mm(M.ref("pilot_v1", "e1", "E1", c, "bayes_train"))
+        V[f"mm-known-c{c}"] = mm(known[c][0]) if c in known else "--"
+        V[f"mm-y-c{c}"] = mm(ratio[c][0]) if c in ratio else "--"
+    for c, v in ratio.items():
+        V[f"e1-nf-y-c{c}"] = sci(v[0])
+    if ratio:
+        V["nseeds-y"] = str(max(v[2] for v in ratio.values()))
+    # ratio minus ctx, % of ctx's MSE on the same cases
+    for r in y_config_rows(y):
+        c, b = int(r["c"]), M.get("ctx", "pilot_v1", "e1", "E1", int(r["c"]))
+        if r["a"] == "y" and r["b"] == "ctx" and ckpt_is_head(r) and b and c in (2, 10):
+            m, lo, hi = (100 * num(r[k]) / (b[0] * VAR_PILOT) for k in ("mean_diff_m2", "ci_lo", "ci_hi"))
+            V[f"yvc-c{c}"] = f"${m:+.0f}\\%$ $[{lo:+.0f}, {hi:+.0f}]$"
+    # probe: plug-in RMSE (mm) of the selected read-outs, at c = 1, 2, 10
+    def plug(configs, target, readout, cs=(1, 2, 10), col="plugin_rmse_mm"):
+        return [num(r[col]) for r in probe if r["config"] in configs and r["target"] == target
+                and r["readout"] == readout and r["control"] == "none" and int(r["c"]) in cs]
+
+    trained = ("base", "ctx", "cubes10")
+    for key, vals in (("probe-mmu", plug(trained, "mmu", "ridge")), ("probe-model", plug(trained, "mmu", "ridge",
+                      col="model_rmse_mm")), ("probe-random-mmu", plug(("random",), "mmu", "ridge")),
+                      ("probe-known-yq", plug(("known",), "yq", "mlp", cs=(1, 2, 4, 8, 10)))):
+        if vals:
+            V[f"{key}-lo"], V[f"{key}-hi"] = f"{min(vals):.2g}", f"{max(vals):.2g}"
+    for config in trained:
+        for v in plug((config,), "yq", "mlp", cs=(10,)):
+            V[f"probe-yq-{config}-c10"] = f"{v:.2g}"
+    # diagnostics: error by displacement quartile, seed correlation, gradient clipping
+    an = {(r["config"], int(r["c"]), r["quantity"], r["bin"]): num(r["value"]) for r in diag.get("anatomy", [])}
+    for config in ("base", "ctx", "cubes10", "known"):
+        for c in (2, 10):
+            if (config, c, "seed_corr", "mean") in an:
+                V[f"diag-corr-{config}-c{c}"] = f"{an[(config, c, 'seed_corr', 'mean')]:.2f}"
+            if (config, c, "sse_share_pct", "top_half") in an:
+                V[f"diag-tophalf-{config}-c{c}"] = f"{an[(config, c, 'sse_share_pct', 'top_half')]:.0f}"
+            for b in ("1", "4"):  # shortest- and longest-sliding quartile of test cubes
+                for q, short, fmt in (("rmse_mm", "rmse", ".2g"), ("median_rel_err_pct", "rel", ".2g")):
+                    if (config, c, q, b) in an:
+                        V[f"diag-{short}-q{b}-{config}-c{c}"] = format(an[(config, c, q, b)], fmt)
+    for b in ("1", "4"):
+        if ("base", 10, "mean_d_m", b) in an:
+            V[f"diag-meand-q{b}"] = f"{an[('base', 10, 'mean_d_m', b)]:.2f}"
+    clip = diag.get("clip", [])
+    if clip:
+        for key, col in (("all", "clipped_pct"), ("early", "clipped_pct_first_10000")):
+            vals = [num(r[col]) for r in clip]
+            V[f"clip-{key}-lo"], V[f"clip-{key}-hi"] = f"{min(vals):.0f}", f"{max(vals):.0f}"
+    return V
+
+
 def write_numbers(V: dict[str, str]) -> None:
     body = ["\\providecommand{\\V}[1]{\\ifcsname v@#1\\endcsname\\csname v@#1\\endcsname\\else\\textbf{??#1}\\fi}"]
     body += [f"\\expandafter\\def\\csname v@{k}\\endcsname{{{v}}}" for k, v in sorted(V.items())]
@@ -617,16 +704,32 @@ def read_floor(res: Path) -> dict:
             if (f / n).exists()}
 
 
-def tables(M: Metrics, paired: Path, val: list[dict], floor: dict | None = None) -> None:
+def read_optional(path: Path) -> list[dict]:
+    return read(path) if path.exists() else []
+
+
+def read_y(res: Path) -> dict:
+    return {k: read_optional(res / "ytarget" / f"{k}.csv") for k in ("agg", "paired")}
+
+
+def read_diag(res: Path) -> dict:
+    return {"anatomy": read_optional(res / "diagnostics" / "error_anatomy.csv"),
+            "clip": read_optional(res / "diagnostics" / "grad_clip.csv")}
+
+
+def tables(M: Metrics, paired: Path, val: list[dict], floor: dict | None = None, y: dict | None = None,
+           probe: list[dict] | None = None, diag: dict | None = None) -> None:
     cfg, within, mvr, gvb = ((read(paired / f"{n}.csv") if (paired / f"{n}.csv").exists() else [])
                              for n in ("config_vs_config", "within_config", "model_vs_reference", "gain_vs_bayes"))
-    write_tex("tab_v2_e1.tex", table_e1(M, floor))
+    cfg = cfg + y_config_rows(y)
+    write_tex("tab_v2_e1.tex", table_e1(M, floor, y))
     write_tex("tab_v2_configs.tex", table_configs(cfg))
     write_tex("tab_v2_contrasts.tex", table_contrasts(within, gvb))
     write_tex("tab_v2_vs_bayes.tex", table_vs_bayes(mvr, M))
     write_tex("tab_v2_ckpt.tex", table_ckpt(M))
     V = {**numbers(M, cfg, within, mvr, val), **floor_numbers(floor, gvb)}
     V.update(floor_ratios(M, floor))
+    V.update(stall_numbers(M, floor, y, probe or [], diag or {}))
     write_numbers(V)
 
 
@@ -651,7 +754,8 @@ def main(argv=None):
     within = read(RES / "paired" / "within_config.csv") if (RES / "paired" / "within_config.csv").exists() else []
     fig_noise_contrasts(within)
     val = read(RES / "agg" / "val_summary.csv") if (RES / "agg" / "val_summary.csv").exists() else []
-    tables(M, RES / "paired", val, read_floor(RES))
+    tables(M, RES / "paired", val, read_floor(RES), read_y(RES), read_optional(RES / "probe" / "summary.csv"),
+           read_diag(RES))
 
 
 if __name__ == "__main__":
