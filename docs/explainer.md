@@ -82,6 +82,12 @@ Metrics: standardized MSE = squared error / training Var(d) (2.33 m²), same den
   - Bayes over the 1,000 training cubes: 1.4e-4 at c=10 (noise-free), 2.2e-4 (noisy). Worse than every configuration, so the transformer is not just recalling training cubes.
   - Precision: evaluation already ran with TF32 off (PyTorch default); a CPU re-evaluation of base reproduces the GPU numbers.
 - **Final-report gain tests (model gain minus Bayes gain, paired bootstrap, 1e-4 sMSE).** Noise model: E3N fresh-copy k=8 +0.05 [-0.65, +0.92] (+1% [-15, +21] of Bayes' gain); k=2 -0.19 [-0.57, +0.19]; new durations k=8 -0.10 [-0.74, +0.67]; E2 B-D on 500 cubes c=2 -0.10 [-0.45, +0.28] (-2% [-10, +7]). No detectable difference. Base at k=8 gains *more* than Bayes (-4.38 [-8.41, -0.85]) because its error with copies is high.
+- **Plateau follow-ups (Dec 12, branch `report-final`).** RMSE at c=10: base 7.1 mm, ctx 5.2, cubes10 5.9, known-parameter 0.45, Bayes 0.0025.
+  - Ratio configuration (3 seeds): the network gets y = d/(F T²) on outcome tokens and outputs y; loss equal to base's. 5.3 mm at c=10: about 45% below base's MSE [-77, -21], not detectably different from ctx (+3% [-18, +23]). So the arithmetic of forming the ratio is part of the plateau, not most of it.
+    - What it doesn't show: whether ratio and ctx fix the same thing (never combined), or what longer training would do.
+  - Probe: linearly decoded (log m, μ) plugged into the formula gives 39-64 mm, against 5-11 mm for the models' outputs and 58-71 mm for a random network. No read-out beats the output. The probe's own resolution is 2.6-5.1 mm on the known-parameter model, so it cannot locate the bottleneck.
+  - Errors are systematic: signed errors correlate across seeds at 0.83 (base), 0.90 (ctx), 0.96 (cubes10). The half of test cubes that slides most carries 84% of base's squared error.
+  - Likely question: "So why does it plateau?" Our reading: imprecise fitting of the line y = A F - B from the context. That is an interpretation, not a tested cause.
 - Honest one-liner: under noise the transformer's *gains* from information show no detectable difference from Bayes' in paired tests; its *level* is close to Bayes but measurably above it when contexts get long and informative. Without noise it plateaus far above Bayes.
 
 ## 7. Likely oral-exam questions

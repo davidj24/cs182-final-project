@@ -36,3 +36,21 @@ Reviews: 4 on V2 (CMT paper 83), 7 on V1 (paper 65). Soomi's wording fixes (`REV
 | Discuss E4 more (V2 R1; V1 R7 confound) | Results 4.6 | Expanded, including the displacement-scale confound |
 | Caption and wording fixes (Soomi's list) | Figure 4, Table 4, Section 3.5, Appendix A/C | Done |
 | Train on mixed single-force contexts; wider prior; MLP baseline (V2 R2, R5; V1 R1, R3, R6) | Discussion, next steps | Not done (each needs new datasets and full training); listed as next steps |
+
+## Final report, second pass (Dec 12): plateau follow-ups and guideline fixes
+Draft on branch `report-final`; not merged.
+
+| Change | Where | What |
+|---|---|---|
+| Ratio configuration (3 seeds) | Methods 3.5, Results 4.2, Tables 1 and 2, Appendix G | The network is given `d/(F T^2)` on outcome tokens and outputs it; loss equal to base's. At c=10 its error is about 45% below base's (MSE) and not detectably different from ctx's |
+| Probe of the residual stream | Methods 3.4, Results 4.2, Appendix G | No read-out of the cube beats the models' own output; the probe's own resolution (2.6-5.1 mm) is too coarse to locate the bottleneck |
+| Error anatomy | Results 4.2, Appendix G | Errors correlate across seeds (0.83-0.96 at c=10); the half of test cubes that slides most carries about 84% of base's squared error |
+| RMSE in mm | Results 4.2 | Added next to sMSE for the plateau paragraph |
+| Related work | Section 2 | Restored the six-part V1 version (about 1,190 words, from about 400) |
+| Hyperparameter table | Appendix A | Each "pilot choice" row now has a citation, the experiment that tests it, or "not tuned"; gradient-clipping frequency from the logs; two references added |
+| Space | Abstract, Introduction, Results preamble | Shortened. The noise-free E2/E3 subsection, the E2 design table, the noisy-contrast and excess-over-Bayes tables, the leakage-audit details and the error-by-displacement numbers moved to appendices. Configuration table shows c=2 and c=10 only |
+| Figures | Figures 2-4 | Width 0.93 to 0.83 of the line, to fit the page limit |
+
+Core paper: 10 pages. Not done: hyperparameter sensitivity table (runs in progress on branch `hparam-sens`);
+release of the ratio checkpoints; combining ctx, cubes10 and ratio.
+

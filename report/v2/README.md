@@ -24,6 +24,9 @@ Reads `results/v2/agg/`, `results/v2/paired/` and `results/v2/curves.csv`; write
 | Configuration comparisons (ctx, cubes10, fp32, noise against base) | `results/v2/paired/config_vs_config.csv` |
 | E2 same- vs distinct-force, E3/E3N copies vs new measurements | `results/v2/paired/within_config.csv` |
 | Transformer minus Bayes / physics fit | `results/v2/paired/model_vs_reference.csv` |
+| Ratio configuration rows and numbers | `results/v2/ytarget/agg.csv`, `paired.csv` |
+| Probe numbers | `results/v2/probe/summary.csv` |
+| Error by displacement, seed correlation, clipping counts | `results/v2/diagnostics/` |
 | Reference estimators alone on the noisy sets | `results/v2/refs_noise_v1/`, `results/v2/refs_noise_e2big_v1/` |
 | V1 pilot and ablation numbers | `results/pilot_v1/`, `results/ablation/` (see `report/v1/README.md`) |
 
@@ -85,6 +88,35 @@ To retrain them (GPU, about 80 minutes each on one RTX 5090), for seed in 0, 1, 
 uv run python scripts/train.py --dataset $CS282A_DATA/datasets/pilot_v1 --steps 150000 --seed 0 \
     --eval-every 1000 --known-params --runs-root $CS282A_DATA/runs/final_known --run-id known_s0
 ```
+
+### Plateau follow-ups (final report): probe, ratio configuration, diagnostics
+
+The probe needs the checkpoints above (both archives). It writes its tables to `results/v2/probe/` and the
+per-case predictions, which the diagnostics read, under `$CS282A_DATA`:
+
+```bash
+PYTHONPATH=src uv run python scripts/probe_cube.py --data $CS282A_DATA --out results/v2/probe \
+    --cases-out $CS282A_DATA/results/probe_v1                      # about 17 min on one RTX 4090
+PYTHONPATH=src uv run python scripts/stall_diagnostics.py --data $CS282A_DATA --out results/v2/diagnostics
+```
+
+`stall_diagnostics.py` gives the error by displacement quartile, the correlation of errors between seeds
+(`error_anatomy.csv`) and how often gradient clipping was active in the base runs (`grad_clip.csv`).
+
+The ratio configuration (`y = d / (F T^2)` as an outcome feature and as the network's output; called `y` in
+the CSVs and "ratio" in the report) is three runs of about 34 minutes each on one RTX 4090. Its checkpoints
+are not in the release archives yet, so this step needs the training:
+
+```bash
+for s in 0 1 2; do
+  PYTHONPATH=src uv run python scripts/train.py --dataset $CS282A_DATA/datasets/pilot_v1 --steps 150000 --seed $s \
+      --eval-every 1000 --y-input --y-output --runs-root $CS282A_DATA/runs/ytarget_150000 --run-id y_s$s
+done
+PYTHONPATH=src uv run python scripts/eval_y_run.py --data $CS282A_DATA --out results/v2/ytarget
+```
+
+`make_v2_report.py` reads `results/v2/ytarget/`, `results/v2/probe/summary.csv` and `results/v2/diagnostics/`
+when they are present and writes the ratio rows of the two E1 tables and the number keys the text quotes.
 
 ## 3. Full retraining (GPU; about 7 to 9 hours on one RTX 5090)
 
