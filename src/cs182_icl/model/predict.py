@@ -9,7 +9,7 @@ import numpy as np
 import torch
 
 from cs182_icl.model.gpt2 import N_PUSHES
-from cs182_icl.model.tokens import destandardize, encode
+from cs182_icl.model.tokens import destandardize, encode, y_to_d
 from cs182_icl.types import TestItem
 
 
@@ -41,11 +41,13 @@ def model_predict(model: Any, items: Sequence[TestItem], norm: dict, batch_size:
                 Fm[i, j], Tm[i, j], dm[i, j] = ob.action.F, ob.action.T, ob.d_obs
             Fm[i, c], Tm[i, c] = it.query.F, it.query.T  # query outcome stays 0 (invisible anyway)
             pos[i] = 2 * c
+        cfg = getattr(model, "cfg", None)
         tok = encode(
             norm,
             torch.tensor(Fm, device=dev),
             torch.tensor(Tm, device=dev),
             torch.tensor(dm, device=dev),
+            y_input=bool(getattr(cfg, "y_input", False)),
         )
         # zero the (padding) tokens that come after the query push so they are truly blank
         keep = torch.arange(2 * N_PUSHES, device=dev)[None, :] <= torch.tensor(pos, device=dev)[:, None]
@@ -54,6 +56,10 @@ def model_predict(model: Any, items: Sequence[TestItem], norm: dict, batch_size:
         # padded push tokens beyond query are removed by `keep`; query push token itself is kept
         pred = model(tok.float()).double().cpu().numpy()
         y = pred[np.arange(n), pos]
-        out[s : s + n] = destandardize(norm, y)
+        if getattr(cfg, "y_output", False):  # y-target variant: d = F_q T_q^2 y
+            Fq, Tq = Fm[np.arange(n), pos // 2], Tm[np.arange(n), pos // 2]
+            out[s : s + n] = y_to_d(norm, y, Fq, Tq)
+        else:
+            out[s : s + n] = destandardize(norm, y)
     model.train(was_training)
     return out

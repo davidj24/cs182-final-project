@@ -26,6 +26,11 @@ class ModelConfig:
     n_head: int = 8
     seq_len: int = SEQ_LEN
     token_dim: int = TOKEN_DIM
+    # y-target variant (final-report probe follow-up); both off = every V2 run.
+    # y_input: outcome tokens carry y = d_obs / (F T^2) as one more feature (token_dim + 1).
+    # y_output: the readout is standardized y of the query push; d = F T^2 y is formed outside the net.
+    y_input: bool = False
+    y_output: bool = False
 
     def to_dict(self) -> dict:
         return asdict(self)

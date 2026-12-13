@@ -18,7 +18,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
 
 from cs182_icl.model.gpt2 import ModelConfig, PushGPT, count_params  # noqa: E402
-from cs182_icl.model.tokens import compute_param_norm  # noqa: E402
+from cs182_icl.model.tokens import compute_param_norm, compute_y_norm  # noqa: E402
 from cs182_icl.train.data import RowSampler, load_dataset, make_synthetic  # noqa: E402
 from cs182_icl.train.loop import git_info, new_run_dir, train, warmup_steps  # noqa: E402
 
@@ -40,6 +40,10 @@ def main():
                     help="first position in the training loss: 0 = pilot; 1 = drop the no-context position")
     ap.add_argument("--known-params", action="store_true",
                     help="control run: every push token also carries the cube's true log m and mu (token dim 7)")
+    ap.add_argument("--y-input", action="store_true",
+                    help="y variant: outcome tokens also carry y = d_obs / (F T^2) (token dim + 1)")
+    ap.add_argument("--y-output", action="store_true",
+                    help="y variant: the model predicts y; d = F T^2 y outside the net, loss still on d")
     ap.add_argument("--eval-every", type=int, default=250)
     ap.add_argument("--run-id", default=None)
     ap.add_argument("--runs-root", default=None)
@@ -56,7 +60,10 @@ def main():
     torch.backends.cuda.matmul.allow_tf32 = args.matmul == "tf32"
     if args.known_params:
         ds["norm"] = {**ds["norm"], **compute_param_norm(ds["train"]["m"], ds["train"]["mu"])}
-    model = PushGPT(ModelConfig(token_dim=7 if args.known_params else 5)).to(dev)
+    if args.y_input or args.y_output:
+        ds["norm"] = {**ds["norm"], **compute_y_norm(ds["train"]["F"], ds["train"]["k"], ds["train"]["d_obs"])}
+    model = PushGPT(ModelConfig(token_dim=(7 if args.known_params else 5) + int(args.y_input),
+                                y_input=args.y_input, y_output=args.y_output)).to(dev)
     n_params = count_params(model)
     print(f"parameters: {n_params:,}  device: {dev}  CUDA_VISIBLE_DEVICES={os.environ.get('CUDA_VISIBLE_DEVICES')}")
 
@@ -67,7 +74,7 @@ def main():
               "steps": args.steps, "seed": args.seed, "noise": args.noise, "batch": args.batch,
               "lr": args.lr, "weight_decay": args.wd, "warmup_steps": wu, "schedule": "linear warmup + cosine to 0",
               "matmul": args.matmul,
-              "loss_first_pos": args.loss_first_pos, "known_params": args.known_params, "eval_every": args.eval_every, "max_seconds": args.max_seconds, "model": model.cfg.to_dict(),
+              "loss_first_pos": args.loss_first_pos, "known_params": args.known_params, "y_input": args.y_input, "y_output": args.y_output, "eval_every": args.eval_every, "max_seconds": args.max_seconds, "model": model.cfg.to_dict(),
               "params": n_params, "source_git": git, "argv": sys.argv,
               "cmd_config_sha256": None}
     config["cmd_config_sha256"] = hashlib.sha256(json.dumps(

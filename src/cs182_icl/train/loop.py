@@ -11,7 +11,7 @@ from pathlib import Path
 import torch
 
 from cs182_icl.model.gpt2 import ModelConfig, PushGPT, count_params
-from cs182_icl.model.tokens import encode, standardize_target
+from cs182_icl.model.tokens import encode, standardize_target, y_to_d
 from cs182_icl.train.data import RowSampler
 
 
@@ -45,12 +45,20 @@ def new_run_dir(root: Path, run_id: str) -> tuple[Path, str]:
 
 
 def batch_sq_err(model, norm, sampler_out) -> torch.Tensor:
-    """(B, 11) squared errors; column j is the prediction made with j context pushes."""
+    """(B, 11) squared errors of standardized d; column j is the prediction made with j context pushes.
+
+    y_output models predict standardized y; their d = F T^2 y is scored on the same scale, so the
+    error is ((d_hat - d) / std_d)^2 = (F T^2)^2 (y_hat - y)^2 / std_d^2, exactly the base loss of d."""
     F, T, d_obs, d_clean, *params = sampler_out
     params = tuple(p.float() for p in params) if params else None  # known-parameter control only
-    tok = encode(norm, F.float(), T.float(), d_obs.float(), params)
+    cfg = model.cfg
+    tok = encode(norm, F.float(), T.float(), d_obs.float(), params, y_input=cfg.y_input)
+    pred = model.push_predictions(tok)
+    if cfg.y_output:
+        d_hat = y_to_d(norm, pred, F.float(), T.float())
+        return ((d_hat - d_clean.float()) / norm["d_obs"]["std"]) ** 2
     y = standardize_target(norm, d_clean).float()
-    return (model.push_predictions(tok) - y) ** 2
+    return (pred - y) ** 2
 
 
 def batch_loss(model, norm, sampler_out, first_pos: int = 0) -> torch.Tensor:
