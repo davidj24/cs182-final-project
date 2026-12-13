@@ -131,3 +131,20 @@ def test_ratio_runs_get_a_row_in_both_e1_tables(tmp_path):
 def test_mm_converts_standardized_mse_to_millimetres():
     assert R.mm(49e-6 / R.VAR_PILOT) == "7"      # 7 mm RMSE
     assert R.mm(None) == "--"
+
+
+def test_sensitivity_table_and_numbers_use_the_headline_checkpoint():
+    def e1(run, c, mm_, ckpt="best_ctx.pt"):
+        return {"run": run, "checkpoint": ckpt, "c": str(c), "rmse_mm": str(mm_), "bayes_rmse_mm": "0.0025"}
+
+    hs = {"e1": [e1("ref_s0", 0, 1230), e1("ref_s0", 1, 10), e1("ref_s0", 2, 8), e1("ref_s0", 10, 7.0),
+                 e1("ref_s0", 10, 99, ckpt="last.pt"),
+                 e1("b64_s0", 0, 1240), e1("b64_s0", 1, 11), e1("b64_s0", 2, 9), e1("b64_s0", 10, 7.7),
+                 e1("base150k_s0", 1, 10.5), e1("base150k_s0", 2, 8.9), e1("base150k_s0", 10, 6.86)],
+          "train": [{"run": "ref_s0", "clip_share_after_warmup": "0.02"}, {"run": "b64_s0", "clip_share_after_warmup": "0.07"},
+                    {"run": "base150k_s0", "clip_share_after_warmup": "0.021"}]}
+    t = R.table_hsens(hs)
+    assert "none (base, 50k steps) & 10.00 & 8.00 & 7.00 & 2.0" in t and "batch size 64 & 11.00 & 9.00 & 7.70 & 7.0" in t
+    V = R.hsens_numbers(hs)
+    assert (V["hs-lo-c10"], V["hs-hi-c10"], V["hs-maxdev-c10"], V["hs-n"]) == ("7", "7.7", "10", "2")
+    assert V["hs-steps-pct-c10"] == "2--2"      # 150k steps lower the 50k reference's 7.00 mm by 2%

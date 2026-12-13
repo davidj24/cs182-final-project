@@ -6,7 +6,8 @@
 Inputs: results/v2/agg/seed_metrics.csv and val_summary.csv (scripts/aggregate_seeds.py),
 results/v2/paired/*.csv (scripts/paired_v2.py), results/v2/curves.csv (--export-curves), and when present
 results/v2/floor/ (scripts/floor_checks.py), results/v2/ytarget/ (scripts/eval_y_run.py), results/v2/probe/
-(scripts/probe_cube.py) and results/v2/diagnostics/ (scripts/stall_diagnostics.py).
+(scripts/probe_cube.py), results/v2/diagnostics/ (scripts/stall_diagnostics.py) and results/v2/hsens/
+(scripts/eval_hsens.py).
 Every number in the V2 tables is printed from these files; nothing is typed in by hand.
 Headline checkpoint: best_ctx (lowest validation loss over positions 1-10), fixed before the runs.
 """
@@ -670,6 +671,61 @@ def stall_numbers(M: Metrics, floor: dict | None, y: dict | None, probe: list[di
     return V
 
 
+HSENS = (("ref_s0", "none (base, 50k steps)"), ("lr3e-5_s0", "learning rate $3\\times10^{-5}$"),
+         ("lr3e-4_s0", "learning rate $3\\times10^{-4}$"), ("b64_s0", "batch size 64"), ("wd0_s0", "weight decay 0"))
+HSENS_CS = (1, 2, 10)
+
+
+def hsens_rmse(hs: dict) -> dict:
+    """{(run, c): RMSE in mm} at the headline checkpoint (scripts/eval_hsens.py)."""
+    return {(r["run"], int(r["c"])): num(r["rmse_mm"]) for r in hs.get("e1", []) if ckpt_is_head(r)}
+
+
+def table_hsens(hs: dict) -> str:
+    """One-at-a-time sensitivity runs: E1 RMSE (mm) and how often the gradient clip was active."""
+    rm = hsens_rmse(hs)
+    clip = {r["run"]: 100 * num(r["clip_share_after_warmup"]) for r in hs.get("train", [])}
+    bayes = {int(r["c"]): num(r["bayes_rmse_mm"]) for r in hs.get("e1", []) if r["run"] == "ref_s0" and ckpt_is_head(r)}
+    lines = ["\\begin{tabular}{l" + "c" * (len(HSENS_CS) + 1) + "}", "\\toprule",
+             "Change against base & " + " & ".join(f"$c={c}$" for c in HSENS_CS) + " & clip active (\\%) \\\\", "\\midrule"]
+    for run, label in HSENS:
+        if (run, 10) in rm:
+            lines.append(f"{label} & " + " & ".join(f"{rm[(run, c)]:.2f}" for c in HSENS_CS)
+                         + f" & {clip.get(run, float('nan')):.1f} \\\\")
+    base = sorted({r for r, _ in rm if r.startswith("base150k")})
+    if base:
+        lines.append("\\addlinespace")
+        lines.append(f"none (base, 150k steps, {len(base)} seeds) & "
+                     + " & ".join(f"{min(rm[(r, c)] for r in base):.2f}--{max(rm[(r, c)] for r in base):.2f}" for c in HSENS_CS)
+                     + f" & {min(clip[r] for r in base):.1f}--{max(clip[r] for r in base):.1f} \\\\")
+    if bayes:
+        lines.append("Bayes & " + " & ".join(f"{bayes[c]:.2g}" for c in HSENS_CS) + " & \\\\")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    return "\n".join(lines) + "\n"
+
+
+def hsens_numbers(hs: dict) -> dict[str, str]:
+    V, rm = {}, hsens_rmse(hs)
+    short = [r for r, _ in HSENS if (r, 10) in rm]
+    base = sorted({r for r, _ in rm if r.startswith("base150k")})
+    if not short:
+        return V
+    for c in (2, 10):
+        V[f"hs-lo-c{c}"], V[f"hs-hi-c{c}"] = (f"{f(rm[(r, c)] for r in short):.2g}" for f in (min, max))
+        V[f"hs-ref-c{c}"] = f"{rm[('ref_s0', c)]:.2g}"
+        if base:
+            V[f"hs-base150-lo-c{c}"], V[f"hs-base150-hi-c{c}"] = (f"{f(rm[(r, c)] for r in base):.2g}" for f in (min, max))
+    V["hs-c0-lo"], V["hs-c0-hi"] = (f"{f(rm[(r, 0)] for r in short) / 1e3:.2f}" for f in (min, max))
+    V["hs-c1-lo"], V["hs-c1-hi"] = (f"{f(rm[(r, 1)] for r in short):.2g}" for f in (min, max))
+    V["hs-n"] = str(len(short))
+    ref = rm[("ref_s0", 10)]  # largest change of the c=10 RMSE against the 50k reference, in percent
+    V["hs-maxdev-c10"] = f"{max(abs(rm[(r, 10)] / ref - 1) for r in short) * 100:.0f}"
+    if base:
+        V["hs-steps-pct-c10"] = "--".join(f"{100 * (1 - rm[(r, 10)] / ref):.0f}" for r in (max(base, key=lambda r: rm[(r, 10)]),
+                                                                                       min(base, key=lambda r: rm[(r, 10)])))
+    return V
+
+
 def write_numbers(V: dict[str, str]) -> None:
     body = ["\\providecommand{\\V}[1]{\\ifcsname v@#1\\endcsname\\csname v@#1\\endcsname\\else\\textbf{??#1}\\fi}"]
     body += [f"\\expandafter\\def\\csname v@{k}\\endcsname{{{v}}}" for k, v in sorted(V.items())]
@@ -717,8 +773,12 @@ def read_diag(res: Path) -> dict:
             "clip": read_optional(res / "diagnostics" / "grad_clip.csv")}
 
 
+def read_hsens(res: Path) -> dict:
+    return {k: read_optional(res / "hsens" / f"{k}.csv") for k in ("e1", "train")}
+
+
 def tables(M: Metrics, paired: Path, val: list[dict], floor: dict | None = None, y: dict | None = None,
-           probe: list[dict] | None = None, diag: dict | None = None) -> None:
+           probe: list[dict] | None = None, diag: dict | None = None, hs: dict | None = None) -> None:
     cfg, within, mvr, gvb = ((read(paired / f"{n}.csv") if (paired / f"{n}.csv").exists() else [])
                              for n in ("config_vs_config", "within_config", "model_vs_reference", "gain_vs_bayes"))
     cfg = cfg + y_config_rows(y)
@@ -730,6 +790,9 @@ def tables(M: Metrics, paired: Path, val: list[dict], floor: dict | None = None,
     V = {**numbers(M, cfg, within, mvr, val), **floor_numbers(floor, gvb)}
     V.update(floor_ratios(M, floor))
     V.update(stall_numbers(M, floor, y, probe or [], diag or {}))
+    if hs and hs.get("e1"):
+        write_tex("tab_v2_hsens.tex", table_hsens(hs))
+        V.update(hsens_numbers(hs))
     write_numbers(V)
 
 
@@ -755,7 +818,7 @@ def main(argv=None):
     fig_noise_contrasts(within)
     val = read(RES / "agg" / "val_summary.csv") if (RES / "agg" / "val_summary.csv").exists() else []
     tables(M, RES / "paired", val, read_floor(RES), read_y(RES), read_optional(RES / "probe" / "summary.csv"),
-           read_diag(RES))
+           read_diag(RES), read_hsens(RES))
 
 
 if __name__ == "__main__":

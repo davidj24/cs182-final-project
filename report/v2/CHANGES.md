@@ -51,6 +51,8 @@ Draft on branch `report-final`; not merged.
 | Space | Abstract, Introduction, Results preamble | Shortened. The noise-free E2/E3 subsection, the E2 design table, the noisy-contrast and excess-over-Bayes tables, the leakage-audit details and the error-by-displacement numbers moved to appendices. Configuration table shows c=2 and c=10 only |
 | Figures | Figures 2-4 | Width 0.93 to 0.83 of the line, to fit the page limit |
 
-Core paper: 10 pages. Not done: hyperparameter sensitivity table (runs in progress on branch `hparam-sens`);
-release of the ratio checkpoints; combining ctx, cubes10 and ratio.
+| Hyperparameter sensitivity check | Appendix A, Results 4.2 | Five 50k-step runs, one setting changed each (learning rate x3 and /3, batch 64, weight decay 0, plus the 50k reference). Every run plateaus at 6.7-7.7 mm at c=10; 50k steps give 7.3 mm against 7.0-7.2 mm at 150k, so "training length untested" is replaced by this result |
+
+Core paper: 10 pages. Not done: release of the ratio and sensitivity checkpoints; combining ctx, cubes10 and
+ratio; training beyond 150k steps.
 

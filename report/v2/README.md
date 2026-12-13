@@ -115,8 +115,19 @@ done
 PYTHONPATH=src uv run python scripts/eval_y_run.py --data $CS282A_DATA --out results/v2/ytarget
 ```
 
-`make_v2_report.py` reads `results/v2/ytarget/`, `results/v2/probe/summary.csv` and `results/v2/diagnostics/`
-when they are present and writes the ratio rows of the two E1 tables and the number keys the text quotes.
+The hyperparameter sensitivity check (Appendix A) is five 50,000-step runs of 10 to 11 minutes each:
+
+```bash
+for spec in "ref_s0" "lr3e-5_s0 --lr 3e-5" "lr3e-4_s0 --lr 3e-4" "b64_s0 --batch 64" "wd0_s0 --wd 0"; do
+  set -- $spec; id=$1; shift
+  PYTHONPATH=src uv run python scripts/train.py --dataset $CS282A_DATA/datasets/pilot_v1 --steps 50000 --seed 0 \
+      --eval-every 1000 --runs-root $CS282A_DATA/runs/hsens_50000 --run-id $id "$@"
+done
+PYTHONPATH=src uv run python scripts/eval_hsens.py --data $CS282A_DATA --out results/v2/hsens
+```
+
+`make_v2_report.py` reads `results/v2/ytarget/`, `results/v2/probe/summary.csv`, `results/v2/diagnostics/` and
+`results/v2/hsens/` when they are present and writes the ratio rows of the two E1 tables and the number keys the text quotes.
 
 ## 3. Full retraining (GPU; about 7 to 9 hours on one RTX 5090)
 
